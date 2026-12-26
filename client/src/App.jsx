@@ -11,17 +11,17 @@ import Images from './assets/Images';
 import Snowfall from './components/Snowfall';
 
 function App() {
-const {data, error, isLoading, isSuccess, refetch} = useGetUserDetailsQuery()
+// const {data, error, isLoading, isSuccess, refetch} = useGetUserDetailsQuery()
 
-  useEffect(() => {
-    refetch()
-  }, [])
+  // useEffect(() => {
+  //   refetch()
+  // }, [])
 
-  if(isLoading) {
-    return (
-      <Spinner/>
-    )
-  }
+  // if(isLoading) {
+  //   return (
+  //     <Spinner/>
+  //   )
+  // }
   return (
     <>
       <BrowserRouter>
@@ -59,7 +59,7 @@ const {data, error, isLoading, isSuccess, refetch} = useGetUserDetailsQuery()
               />
           </svg>
             <Snowfall />
-          <CountdownOpening />
+          {/* <CountdownOpening /> */}
           <Body />
       </div>
           <Footer />

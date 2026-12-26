@@ -1,169 +1,134 @@
 import { useNavigate } from "react-router";
+import { useForm } from "react-hook-form";
 import RegForm from "./pagesComponents/RegistrationComp/RegForm";
-import { useSelector, useDispatch } from "react-redux";
+import RegInput from "./pagesComponents/RegistrationComp/RegInput";
 import { useRegistrationMutation } from "../services/registrationApi";
 import { REGISTRATION_SUCCESS } from "../utils/constants";
 import { setToken } from "../store/slices/authSlice";
-import { setInputEmail, setInputLogin, setInputName, setInputPassword, setInputRegAnwer, setInputRegQuestion} from "../store/slices/regUserInputSlice";
-import { emailRegexp, loginRegexp, nameRegexp, passRegexp, questionAnswerRegexp } from "../utils/regExps";
+import { useDispatch } from "react-redux";
 import { useEffect, useState } from "react";
-import RegInput from "./pagesComponents/RegistrationComp/RegInput";
-import { setEmail, setLogin, setName, setPassword, setRegAnswer, setRegQuestion} from "../store/slices/regUserSlice";
-import Spinner from "../components/Spinner"
-
+import Spinner from "../components/Spinner";
 
 const Registration = () => {
-const navigate = useNavigate()
-const dispatch = useDispatch()
-    const userData = useSelector(state => state.regUserData)
-    const {inputLogin, inputPassword, inputEmail, inputName, inputRegQuestion, inputRegAnswer} = useSelector(state => state.regInputsData)
-    const [registration,{ error, isError, isSuccess, isLoading, data}] = useRegistrationMutation()
-    const [isRules, setIsRules] = useState(false)
-    // console.log(`inputLogin: ${inputLogin}; inputEmail: ${inputEmail}; inputRules: ${inputRules}`);
-    // console.log(isRules);
-    // console.log(userData)
-    async function getIpAddress() {
-        const ip = await fetch('https://api.ipify.org?format=json')
-        .then(res => res.json())
-        .then(data => data)
-        return ip
-    }
+    const navigate = useNavigate();
+    const dispatch = useDispatch();
+    const [registration, { error, isError, isSuccess, isLoading, data }] = useRegistrationMutation();
+    const [isRules, setIsRules] = useState(false);
 
-    const regUserHandler = async (e) => {
-        e.preventDefault()
-        // console.log(`Registretion sended for: ${userData.login}`);
-        if(inputLogin & inputPassword & inputEmail & inputName & inputRegQuestion & inputRegAnswer){
-            let dateStamp = new Date().toLocaleString("en-GB", { timeZone: "UTC" })
-            // let userIp = await getIpAddress() 
-            let userIp = "192.168.0.1"
-            console.log(userIp);
-            let user = {...userData, date: dateStamp, userIp}
-            console.log(user);
-            try {
-                await registration({...user})
-            } catch (error) {
-                console.log(error);
-            }
-            
-        }else{
-            console.log('some registration field incorrect!');
+    const {
+        register,
+        handleSubmit,
+        formState: { errors },
+    } = useForm({
+        mode: "onBlur",
+        defaultValues: {
+            loginName: "",
+            password: "",
+            email: "",
+            securityCode: "",
+        },
+    });
+
+    const loginRegexp = /^[a-zA-Z0-9]{3,10}$/;
+    const passRegexp = /^[a-zA-Z0-9]{4,20}$/;
+    const securityCodeRegexp = /^[a-zA-Z0-9]{7}$/;
+
+    const onSubmit = async (data) => {
+        try {
+            await registration(data).unwrap();
+        } catch (err) {
+            console.log(err);
         }
-    }
+    };
+
     useEffect(() => {
-        if(isSuccess){
-            if(data && data.token){
-                dispatch(setToken(data.token))
+        if (isSuccess) {
+            if (data && data.token) {
+                dispatch(setToken(data.token));
             }
-            navigate(REGISTRATION_SUCCESS)
-            setIsRules(false)
+            navigate(REGISTRATION_SUCCESS);
+            setIsRules(false);
         }
-    },[isSuccess, data, dispatch, navigate])
+    }, [isSuccess, data, dispatch, navigate]);
 
-    function checkRegBtn(){
-        if(inputLogin & inputPassword & inputEmail & inputName & inputRegQuestion & inputRegAnswer & isRules){
-            return true
-        } else {
-            return false
-        }
+    function checkRegBtn() {
+        return isRules && !errors.loginName && !errors.password && !errors.email && !errors.securityCode;
     }
 
     return (
         <>
-        {isLoading ? 
-        <Spinner/>
-            :
-    
-        <div className='registration_container'>
-            <RegForm>
-                <RegInput 
-                    name='Login' 
-                    regExp={loginRegexp} 
-                    placeholder='login...'
-                    regTip={`- only (a-zA-Z0-9)`}
-                    regTipErr={`*incorrect login!`} 
-                    userAction={setLogin}
-                    inputAction={setInputLogin}
-                />
-                <RegInput 
-                    name='Password' 
-                    regExp={passRegexp} 
-                    placeholder='password...'
-                    regTip={`- only (a-zA-Z0-9)`}
-                    regTipErr={`*incorrect password!`}
-                    userAction={setPassword}
-                    inputAction={setInputPassword}
-                />
-                <RegInput 
-                    name='E-mail' 
-                    regExp={emailRegexp} 
-                    placeholder='e-mail...'
-                    regTip={`- standart type e-mail`}
-                    regTipErr={`*incorrect e-mail!`}
-                    userAction={setEmail}
-                    inputAction={setInputEmail} 
-                />
-                <RegInput 
-                    name='Name' 
-                    regExp={nameRegexp} 
-                    placeholder='Name...'
-                    regTip={`- only (a-zA-Z0-9)`}
-                    regTipErr={`*incorrect name!`}
-                    userAction={setName}
-                    inputAction={setInputName} 
-                />
-                <RegInput 
-                    name='Question' 
-                    regExp={questionAnswerRegexp} 
-                    placeholder='your question...'
-                    regTip={`- only (a-zA-Z)`}
-                    regTipErr={`*incorrect question!`}
-                    userAction={setRegQuestion}
-                    inputAction={setInputRegQuestion} 
-                />
-                <RegInput 
-                    name='Answer' 
-                    regExp={questionAnswerRegexp} 
-                    placeholder='your answer...'
-                    regTip={`- only (a-zA-Z)`}
-                    regTipErr={`*incorrect answer!`}
-                    userAction={setRegAnswer}
-                    inputAction={setInputRegAnwer} 
-                />
-                <div className="rules_wrapper">
-                    <label className="custom_rules_checkbox">
-                        <input 
-                            className="input_rules"
-                            type="checkbox"
-                            checked={isRules}
-                            onChange ={() => {
-                                setIsRules(state => !state)
-                                // setInputRules(state => !state)
-                            }}  
-                        />
-                        <span className="checkmark_rules"></span>
-                    </label>
-                    <label className="rules_label">I have read and agree to the server <a href="https://www.mu-void.com/rules" target="_blank" className="rules_a">rules</a></label>
-                </div>
-                <div className="reg_btn_div">
-                    <div className="reg_error_div">
-                    {isError && <p>{error?.data?.message}</p>}
+        {isLoading ? (
+            <Spinner />
+        ) : (
+            <div className='registration_container'>
+                <RegForm onSubmit={handleSubmit(onSubmit)}>
+                    <RegInput
+                        name='loginName'
+                        regExp={loginRegexp}
+                        placeholder='login...'
+                        regTip='- only (a-zA-Z0-9), 3-10 symbols'
+                        regTipErr='*incorrect login!'
+                        register={register}
+                        errors={errors}
+                    />
+                    <RegInput
+                        name='password'
+                        regExp={passRegexp}
+                        placeholder='password...'
+                        regTip='- 4-20 symbols'
+                        regTipErr='*incorrect password!'
+                        register={register}
+                        errors={errors}
+                    />
+                    <RegInput
+                        name='email'
+                        regExp={/^[^\s@]+@[^\s@]+\.[^\s@]+$/}
+                        placeholder='e-mail...'
+                        regTip='- standard e-mail'
+                        regTipErr='*incorrect e-mail!'
+                        register={register}
+                        errors={errors}
+                    />
+                    <RegInput
+                        name='securityCode'
+                        regExp={securityCodeRegexp}
+                        placeholder='security code...'
+                        regTip='- exactly 7 symbols (a-zA-Z0-9)'
+                        regTipErr='*incorrect security code!'
+                        register={register}
+                        errors={errors}
+                    />
+                    <div className="rules_wrapper">
+                        <label className="custom_rules_checkbox">
+                            <input
+                                className="input_rules"
+                                type="checkbox"
+                                checked={isRules}
+                                onChange={() => setIsRules((state) => !state)}
+                            />
+                            <span className="checkmark_rules"></span>
+                        </label>
+                        <label className="rules_label">I have read and agree to the server <a href="https://www.mu-void.com/rules" target="_blank" className="rules_a">rules</a></label>
                     </div>
-                    {checkRegBtn() ?
-                        <button 
-                            className={checkRegBtn() ? "reg_btn" : "reg_btn_disable"}
-                            onClick={e => regUserHandler(e)}
-                        >Registration</button>
-                        :
-                        <button 
-                            disabled={true}
-                            className={checkRegBtn() ? "reg_btn" : "reg_btn_disable"}
-                            onClick={e => regUserHandler(e)}
-                        >Registration</button>
-                    }
-                </div>
-            </RegForm>
-        </div>
-        }
+                    <div className="reg_btn_div">
+                        <div className="reg_error_div">
+                            {isError && <p>{error?.data?.message}</p>}
+                        </div>
+                        {checkRegBtn() ?
+                            <button
+                                type="submit"
+                                className="reg_btn"
+                            >Registration</button>
+                            :
+                            <button
+                                disabled={true}
+                                className="reg_btn_disable"
+                            >Registration</button>
+                        }
+                    </div>
+                </RegForm>
+            </div>
+        )}
         </>
     );
 }

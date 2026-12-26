@@ -10,9 +10,9 @@ const SideBar = () => {
 
     return (
         <div className='left_sidebar_container'>
-            <Login />
-            <EventTimersDashboard/>
-            <ServerTime />
+            {/* <Login /> */}
+            {/* <EventTimersDashboard/> */}
+            {/* <ServerTime /> */}
             <div className="left_sidebar_content">
             </div>
             {/* <img className='winter_decor2_img' src={Images.winter_decor2}/> */}

@@ -1,8 +1,8 @@
 
-const RegForm = ({ children }) => {
+const RegForm = ({ children, onSubmit }) => {
 
     return (
-            <form className="reg_form">
+            <form className="reg_form" onSubmit={onSubmit}>
                 {children}
             </form>
     );

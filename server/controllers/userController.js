@@ -807,18 +807,22 @@ async checkUserOnline(req, res, next) {
     // }
 
     async createAccount(req, res, next) {
-        const {login, password, name, email, date, regQuestion, regAnswer, ip} = req.body
-        if(!email || !password) {
-            return next(ApiError.badRequest("Wrong password or email!"))
+        const { loginName, password, email, securityCode } = req.body
+        if (!loginName || !password || !email || !securityCode) {
+        return next(ApiError.badRequest("All registration fields are required!"));
         }
         // Проверка уникальности email в PostgreSQL (data."Account")
-        try {
-            const emailCheck = await pool.query('SELECT email FROM data."Account" WHERE email = $1', [email])
-            if (emailCheck.rows.length > 0) {
-                return next(ApiError.internal("User with this E-mail already exist!"))
-            }
-        } catch (err) {
-            return next(ApiError.internal("Email check failed: " + err.message))
+        const existingCheck = await pool.query(
+        'SELECT "LoginName", "EMail" FROM data."Account" WHERE LOWER("LoginName") = LOWER($1) OR LOWER("EMail") = LOWER($2) LIMIT 1',
+        [loginName, email]
+        );
+
+        if (existingCheck.rows.length > 0) {
+        const row = existingCheck.rows[0];
+        if (row.LoginName.toLowerCase() === loginName.toLowerCase()) {
+            return next(ApiError.badRequest("Account with this login already exists!"));
+        }
+        return next(ApiError.badRequest("User with this E-mail already exists!"));
         }
         // Регистрация через новый эндпоинт OpenMU API
         try {
@@ -829,14 +833,10 @@ async checkUserOnline(req, res, next) {
                     'X-Api-Key': process.env.OPENMU_API_KEY,
                 },
                 body: JSON.stringify({
-                    login,
+                    loginName,
                     password,
                     email,
-                    name,
-                    regQuestion,
-                    regAnswer,
-                    ip,
-                    date,
+                    securityCode,
                 }),
             })
             if (!registerRes.ok) {
@@ -845,7 +845,7 @@ async checkUserOnline(req, res, next) {
             }
             const registerData = await registerRes.json()
             const token = generateJwt(
-                registerData.login || login,
+                registerData.login || loginName,
                 registerData.password || password,
                 email
             )
