@@ -3,10 +3,7 @@ const express = require('express')
 const cors = require('cors')
 const router = require('./routes/index')
 const errorHandlerMiddleware = require('./middleware/ErrorHandlingMiddleware')
-const mmotopVoteController = require('./controllers/mmotopVoteController')
-const mmoanonsVoteController = require('./controllers/mmoanonsVoteController')
-const fakeCharLvlController = require('./controllers/fakeCharLvlController')
-
+const { pool } = require('./db');
 
 const PORT = process.env.PORT || 7000
 
@@ -22,27 +19,13 @@ app.use(errorHandlerMiddleware)
 // mmotopVoteController.mmotopFetch()
 // mmoanonsVoteController.mmoanonsFetch()
 
-
-setInterval( () => {
-    mmotopVoteController.mmotopFetch()
-}, 1200000)
-
-const runFakeCharsLoop = async () => {
-    try {
-        await fakeCharLvlController.charLevelUp();
-    } catch (error) {
-        console.error('Ошибка при обновлении твинов:', error);
-    } finally {
-        // Следующий запуск ровно через 3 минуты ПОСЛЕ завершения предыдущего
-        setTimeout(runFakeCharsLoop, 2700000);
-    }
-};
 // setInterval( () => {
-//     fakeCharLvlController.charLevelUp()
-// }, 30000)
+//     mmotopVoteController.mmotopFetch()
+// }, 1200000)
 
 const start = async () => {
     try {
+        await pool.query('SELECT 1');
         app.listen(PORT, () => {
             console.log(`Server started on port: ${PORT}`)
             // runFakeCharsLoop();

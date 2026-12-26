@@ -820,23 +820,9 @@ async checkUserOnline(req, res, next) {
         if(candidateLogin.recordset.length != 0) {
             return next(ApiError.internal("User with this Login already exist!"))
         }
-        // const encryptedPwd = md5Pass(password, login)
         const pool = await poolPromise
         const request = pool.request()
         const acc = await request
-            // .input('memb_guid', sql.Int, 2)
-            // .input('memb___id', sql.VarChar(10), login)
-            // .input('memb__pwd', sql.VarChar(20), encryptedPwd)
-            // .input('memb_name', sql.VarChar(10), name)
-            // .input('mail_addr', sql.VarChar(50), email)
-            // .input('fpas_ques', sql.VarChar(50), regQuestion)
-            // .input('fpas_answ', sql.VarChar(50), regAnswer)
-            // .input('sno__numb', sql.Char(13), "1234567890")
-            // .input('mail_chek', sql.Char(1), "0")
-            // .input('bloc_code', sql.Char(1), "0")
-            // .input('ctl1_code', sql.Char(1), "0")
-            // .input('JoinDate', sql.VarChar(25), date)
-            // .query(`INSERT INTO dbo.MEMB_INFO ( memb___id, memb__pwd, memb_name, mail_addr, fpas_ques, fpas_answ, sno__numb, mail_chek, bloc_code, ctl1_code, JoinDate) VALUES ( @memb___id, @memb__pwd, @memb_name, @mail_addr, @fpas_ques, @fpas_answ, @sno__numb, @mail_chek, @bloc_code, @ctl1_code, @JoinDate)`)
             .input('accLogin', sql.VarChar(10), login)
             .input('pass', sql.VarChar(20), password)
             .input('accName', sql.VarChar(10), name)
@@ -845,10 +831,6 @@ async checkUserOnline(req, res, next) {
             .input('regAnswer', sql.VarChar(50), regAnswer)
             .input('accJoinDate', sql.VarChar(23), date)
             .execute(`dbo.RegAccount`)
-            // .input('userIp', sql.VarChar(15), ip)
-            // .input('dayAdd', sql.Int(), 5)
-            // .input('vipType', sql.SmallInt(), 3)
-            // .execute(`dbo.RegAccWithVip`)
             const userResponse = await request
             .query('SELECT memb.memb___id AS login, memb.memb__pwd AS password, memb.mail_addr AS email FROM dbo.MEMB_INFO memb WHERE memb.memb___id = @accLogin')
         const userData = userResponse.recordset[0]

@@ -61,15 +61,7 @@ const navigate = useNavigate()
             return false
         }
     }
-    // function rulesHandler() {
-    //     setRules(state => !state)
-    //     dispatch(userAction(inputValue))
-    // }
-    // useEffect(() => {
-    //     dispatch(setRegRules(isRules))
-    // }, [isRules])
-    // console.log(isSuccess);
-    // console.log(error);
+
     return (
         <>
         {isLoading ? 
