@@ -1,5 +1,5 @@
-const { poolPromise } = require('../db')
-const sql = require('mssql')
+const { pool } = require('../db')
+// const sql = require('mssql') // TODO: remove after full migration to pg
 const ApiError = require('../error/ApiError')
 const jwt = require('jsonwebtoken')
 const allowed380Items = require('../utiles/allowed380Items');
@@ -811,34 +811,48 @@ async checkUserOnline(req, res, next) {
         if(!email || !password) {
             return next(ApiError.badRequest("Wrong password or email!"))
         }
-        const candidateEmail = await findOneUserEmail(email)
-        console.log(candidateEmail.recordset.length);
-        if(candidateEmail.recordset.length != 0) {
-            return next(ApiError.internal("User with this E-mail already exist!"))
+        // Проверка уникальности email в PostgreSQL (data."Account")
+        try {
+            const emailCheck = await pool.query('SELECT email FROM data."Account" WHERE email = $1', [email])
+            if (emailCheck.rows.length > 0) {
+                return next(ApiError.internal("User with this E-mail already exist!"))
+            }
+        } catch (err) {
+            return next(ApiError.internal("Email check failed: " + err.message))
         }
-        const candidateLogin = await findOneUserLogin(login)
-        if(candidateLogin.recordset.length != 0) {
-            return next(ApiError.internal("User with this Login already exist!"))
+        // Регистрация через новый эндпоинт OpenMU API
+        try {
+            const registerRes = await fetch(`${process.env.OPENMU_API_URL}/api/public/register`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Api-Key': process.env.OPENMU_API_KEY,
+                },
+                body: JSON.stringify({
+                    login,
+                    password,
+                    email,
+                    name,
+                    regQuestion,
+                    regAnswer,
+                    ip,
+                    date,
+                }),
+            })
+            if (!registerRes.ok) {
+                const errText = await registerRes.text()
+                return next(ApiError.internal("OpenMU registration failed: " + errText))
+            }
+            const registerData = await registerRes.json()
+            const token = generateJwt(
+                registerData.login || login,
+                registerData.password || password,
+                email
+            )
+            return res.json({ token })
+        } catch (err) {
+            return next(ApiError.internal("Registration error: " + err.message))
         }
-        const pool = await poolPromise
-        const request = pool.request()
-        const acc = await request
-            .input('accLogin', sql.VarChar(10), login)
-            .input('pass', sql.VarChar(20), password)
-            .input('accName', sql.VarChar(10), name)
-            .input('accMail', sql.VarChar(50), email)
-            .input('regQuestion', sql.VarChar(50), regQuestion)
-            .input('regAnswer', sql.VarChar(50), regAnswer)
-            .input('accJoinDate', sql.VarChar(23), date)
-            .execute(`dbo.RegAccount`)
-            const userResponse = await request
-            .query('SELECT memb.memb___id AS login, memb.memb__pwd AS password, memb.mail_addr AS email FROM dbo.MEMB_INFO memb WHERE memb.memb___id = @accLogin')
-        const userData = userResponse.recordset[0]
-        console.log(acc)
-        console.log(userData)
-        const token = generateJwt(userData.login, userData.password, userData.email)
-        // return res.json({message: "Account created!"})
-        return res.json(token)
     }
 
     async regainAccountQuestion(req, res, next) {

@@ -1,4 +1,4 @@
-const { poolPromise } = require('../db')
+const { pool } = require('../db')
 
 
 class OnlineController {

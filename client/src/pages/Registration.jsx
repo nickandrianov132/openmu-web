@@ -1,8 +1,9 @@
 import { useNavigate } from "react-router";
 import RegForm from "./pagesComponents/RegistrationComp/RegForm";
-import { useSelector } from "react-redux";
+import { useSelector, useDispatch } from "react-redux";
 import { useRegistrationMutation } from "../services/registrationApi";
 import { REGISTRATION_SUCCESS } from "../utils/constants";
+import { setToken } from "../store/slices/authSlice";
 import { setInputEmail, setInputLogin, setInputName, setInputPassword, setInputRegAnwer, setInputRegQuestion} from "../store/slices/regUserInputSlice";
 import { emailRegexp, loginRegexp, nameRegexp, passRegexp, questionAnswerRegexp } from "../utils/regExps";
 import { useEffect, useState } from "react";
@@ -13,9 +14,10 @@ import Spinner from "../components/Spinner"
 
 const Registration = () => {
 const navigate = useNavigate()
+const dispatch = useDispatch()
     const userData = useSelector(state => state.regUserData)
     const {inputLogin, inputPassword, inputEmail, inputName, inputRegQuestion, inputRegAnswer} = useSelector(state => state.regInputsData)
-    const [registration,{ error, isError, isSuccess, isLoading}] = useRegistrationMutation()
+    const [registration,{ error, isError, isSuccess, isLoading, data}] = useRegistrationMutation()
     const [isRules, setIsRules] = useState(false)
     // console.log(`inputLogin: ${inputLogin}; inputEmail: ${inputEmail}; inputRules: ${inputRules}`);
     // console.log(isRules);
@@ -49,10 +51,13 @@ const navigate = useNavigate()
     }
     useEffect(() => {
         if(isSuccess){
+            if(data && data.token){
+                dispatch(setToken(data.token))
+            }
             navigate(REGISTRATION_SUCCESS)
             setIsRules(false)
         }
-    },[isSuccess])
+    },[isSuccess, data, dispatch, navigate])
 
     function checkRegBtn(){
         if(inputLogin & inputPassword & inputEmail & inputName & inputRegQuestion & inputRegAnswer & isRules){

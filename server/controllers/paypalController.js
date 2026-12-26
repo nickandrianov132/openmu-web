@@ -487,8 +487,8 @@
 //     }
 // };
 //////  2nd way with require with CommonJS require to prevent backend crash on my hosting:
-const { poolPromise } = require('../db.js');
-const sql = require("mssql");
+const { pool } = require('../db.js');
+// const sql = require("mssql"); // TODO: remove after full migration to pg
 const {
     ApiError,
     CheckoutPaymentIntent,

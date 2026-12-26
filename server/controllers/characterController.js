@@ -1,5 +1,5 @@
-const { poolPromise } = require('../db')
-const sql = require('mssql')
+const { pool } = require('../db')
+// const sql = require('mssql') // TODO: remove after full migration to pg
 const jwt = require('jsonwebtoken');
 const allowed380Items = require('../utiles/allowed380Items');
 const fs = require('fs');
