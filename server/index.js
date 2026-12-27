@@ -4,6 +4,8 @@ const cors = require('cors')
 const router = require('./routes/index')
 const errorHandlerMiddleware = require('./middleware/ErrorHandlingMiddleware')
 const { pool } = require('./db');
+const { startOnlinePolling } = require('./services/onlineService');
+
 
 const PORT = process.env.PORT || 7000
 
@@ -30,6 +32,8 @@ const start = async () => {
             console.log(`Server started on port: ${PORT}`)
             // runFakeCharsLoop();
         })
+        
+        startOnlinePolling(15000);
     } catch (error) {
         console.log(error)
     }

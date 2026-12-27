@@ -9,7 +9,7 @@ import Player from './Player';
 const Aside = () => {
     return (
         <aside className='right_sidebar_container'>
-            {/* <Online /> */}
+            <Online />
             {/* <TopPlayers /> */}
             {/* <CastleInfo /> */}
             <DiscordWidget />
