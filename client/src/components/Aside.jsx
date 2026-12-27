@@ -10,7 +10,7 @@ const Aside = () => {
     return (
         <aside className='right_sidebar_container'>
             <Online />
-            {/* <TopPlayers /> */}
+            <TopPlayers />
             {/* <CastleInfo /> */}
             <DiscordWidget />
             <BannersBoard />

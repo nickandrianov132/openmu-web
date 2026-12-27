@@ -134,7 +134,7 @@ export function getExcOptShort(cat, id, excObj) {
         if(excObj.secondOpt) optArr.push("Return") 
         if(excObj.thirdOpt) optArr.push("Life")  
         if(excObj.fourthOpt) optArr.push("Mana")  
-        return optArr;
+        return optArr;тут
     }
 }
 export function isWingsOptTier1(cat, id) {

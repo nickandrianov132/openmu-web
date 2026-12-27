@@ -27,7 +27,7 @@ const TopPlayers = () => {
                     <tr>
                         <th className="th_num">#</th>
                         <th className="th_name">Name</th>
-                        <th className="th_reset">Reset<sup className="sup_mLevel">GR</sup></th>
+                        <th className="th_reset">Reset</th>
                         <th className="th_lvl">lvl<sup className="sup_mLevel">ML</sup></th>
                     </tr>
                 </thead>

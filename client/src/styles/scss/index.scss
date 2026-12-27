@@ -2862,6 +2862,76 @@ body {
         .skill_luck_add_p{
             color: #569ef7;
         }
+        .exc_opt_p {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        padding-bottom: 2px;
+            .exc_rank_badge {
+                display: inline-block;
+                padding: 0.2em 0.45em;
+                border-radius: 0.35em;
+                font-size: 0.8em;
+                font-weight: 700;
+                line-height: 1.3;
+                letter-spacing: 0.4px;
+                text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+                border: 0.01em solid transparent;
+            }
+
+            // 1: Uncommon (Серый / Стальной)
+            &--uncommon {
+                color: #9fd5ce;
+
+                .exc_rank_badge {
+                background-color: rgba(148, 163, 184, 0.22);
+                border-color: #94a3b8;
+                }
+            }
+
+            // 2: Common (Зеленый)
+            &--common {
+                color: #4ade80;
+
+                .exc_rank_badge {
+                background-color: rgba(34, 197, 94, 0.22);
+                border-color: #22c55e;
+                }
+            }
+
+            // 3: Rare (Синий)
+            &--rare {
+                color: #60a5fa;
+
+                .exc_rank_badge {
+                background-color: rgba(59, 130, 246, 0.25);
+                border-color: #3b82f6;
+                }
+            }
+
+            // 4: Mystic (Фиолетовый)
+            &--mystic {
+                color: #c084fc;
+
+                .exc_rank_badge {
+                background-color: rgba(168, 85, 247, 0.25);
+                border-color: #a855f7;
+                }
+            }
+
+            // 5: Epic (Золотой / Оранжевый)
+            &--epic {
+                color: #f74327;
+
+                .exc_rank_badge {
+                color: #ff2200;
+                background-color: hsla(0, 64%, 17%, 0.99);
+                border-color: #cb2750;
+                }
+            }
+        }
         .anc_opt_p_grey{
             color: #535151;
         }
@@ -2883,6 +2953,24 @@ body {
             @include app_margin(0.8em 0 0.8em 0);
             .pvp380_opt_p{
                 color: #d16adc;
+            }
+        }
+                .anc_set_wrapper{
+            display: flex;
+            flex-direction: column;
+            @include app_margin(0.6em 0 0.4em 0);
+
+            .anc_set_title{
+                color: #6143e5;
+                margin-bottom: 0.3em;
+            }
+
+            .anc_opt_p_active{
+                color: #5be5b4;
+            }
+
+            .anc_opt_p_grey{
+                color: #7a7a7a;
             }
         }
     }
@@ -12879,21 +12967,21 @@ section .loader_2{
         box-shadow: 0 0 0.75em rgba(255, 209, 102, 0.35);
     }
 }
-span {
-    color: ;
-}
-            case TEXT_COLOR_TIER_COMMON:
-                g_pRenderText->SetTextColor(145, 185, 160, 255);
-                break; // Серо-зелёный (Common)
-            case TEXT_COLOR_TIER_UNCOMMON:
-                g_pRenderText->SetTextColor(65, 225, 95, 255);
-                break; // Зелёный (Uncommon)
-            case TEXT_COLOR_TIER_RARE:
-                g_pRenderText->SetTextColor(70, 165, 255, 255);
-                break; // Голубо-синий (Rare)
-            case TEXT_COLOR_TIER_MYSTIC:
-                g_pRenderText->SetTextColor(195, 95, 255, 255);
-                break; // Фиолетовый (Mystic)
-            case TEXT_COLOR_TIER_EPIC:
-                g_pRenderText->SetTextColor(255, 95, 45, 255);
-                break; // Оранжево-красный (Epic)
+// span {
+//     color: ;
+// }
+//             case TEXT_COLOR_TIER_COMMON:
+//                 g_pRenderText->SetTextColor(145, 185, 160, 255);
+//                 break; // Серо-зелёный (Common)
+//             case TEXT_COLOR_TIER_UNCOMMON:
+//                 g_pRenderText->SetTextColor(65, 225, 95, 255);
+//                 break; // Зелёный (Uncommon)
+//             case TEXT_COLOR_TIER_RARE:
+//                 g_pRenderText->SetTextColor(70, 165, 255, 255);
+//                 break; // Голубо-синий (Rare)
+//             case TEXT_COLOR_TIER_MYSTIC:
+//                 g_pRenderText->SetTextColor(195, 95, 255, 255);
+//                 break; // Фиолетовый (Mystic)
+//             case TEXT_COLOR_TIER_EPIC:
+//                 g_pRenderText->SetTextColor(255, 95, 45, 255);
+//                 break; // Оранжево-красный (Epic)

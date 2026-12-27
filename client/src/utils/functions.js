@@ -218,55 +218,55 @@ export function checkCharClass(id) {
     if(id == 0) {
         charClass = 'Dark Wizard'
     }
-    if(id == 1) {
+    if(id == 2) {
         charClass = 'Soul Master'
     }
-    if(id == 2) {
+    if(id == 3) {
         charClass = 'Grand Master'
     }
-    if(id == 16) {
+    if(id == 4) {
         charClass = 'Dark Knight'
     }
-    if(id == 17) {
+    if(id == 6) {
         charClass = 'Blade Knight'
     }
-    if(id == 18) {
+    if(id == 7) {
         charClass = 'Blade Master'
     }
-    if(id == 32) {
+    if(id == 8) {
         charClass = 'Fairy Elf'
     }
-    if(id == 33) {
+    if(id == 10) {
         charClass = 'Muse Elf'
     }
-    if(id == 34) {
+    if(id == 11) {
         charClass = 'High Elf'
     }
-    if(id == 48) {
+    if(id == 12) {
         charClass = 'Magic Gladiator'
     }
-    if(id == 50) {
-        charClass = 'Dual Master'
+    if(id == 13) {
+        charClass = 'Duel Master'
     }
-    if(id == 80) {
+    if(id == 20) {
         charClass = 'Summoner'
     }
-    if(id == 81) {
+    if(id == 22) {
         charClass = 'Bloody Summoner'
     }
-    if(id == 82) {
+    if(id == 23) {
         charClass = 'Dimension Master'
     }
-    if(id == 64) {
+    if(id == 16) {
         charClass = 'Dark Lord'
     }
-    if(id == 66) {
+    if(id == 17) {
         charClass = 'Lord Emperor'
     }
-    if(id == 96) {
+    if(id == 24) {
         charClass = 'Rage Fighter'
     }
-    if(id == 98) {
+    if(id == 25) {
         charClass = 'Fist Master'
     }
     return charClass
@@ -301,7 +301,7 @@ function grandResCharGroupFn(charClass) {
 }
 
 export function grCheck3rdProff(charClass) {
-    if(charClass === 2 || charClass === 18 || charClass === 34 || charClass === 82 || charClass === 50 || charClass === 66 || charClass === 98) {
+    if(charClass === 3 || charClass === 7 || charClass === 11 || charClass === 13 || charClass === 17 || charClass === 23 || charClass === 25) {
         return true;
     } else {
         return false;
