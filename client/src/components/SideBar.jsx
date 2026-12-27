@@ -10,7 +10,7 @@ const SideBar = () => {
 
     return (
         <div className='left_sidebar_container'>
-            {/* <Login /> */}
+            <Login />
             <EventTimersDashboard/>
             <ServerTime />
             <div className="left_sidebar_content">

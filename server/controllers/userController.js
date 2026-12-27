@@ -1,14 +1,13 @@
 const { pool } = require('../db')
-// const sql = require('mssql') // TODO: remove after full migration to pg
+const { getOnlineData } = require('../services/onlineService');
 const ApiError = require('../error/ApiError')
 const jwt = require('jsonwebtoken')
 const allowed380Items = require('../utiles/allowed380Items');
 const itemsList = require('../utiles/item_list.json');
 const getClassReward = require('../utiles/functions');
+const bcrypt = require('bcrypt');
 const path = require('path');
 const fs = require('fs');
-// const bcrypt = require('bcrypt')
-// var md5 = require('md5');
 
 
 const generateJwt = (login, password, email) => {
@@ -912,52 +911,160 @@ async checkUserOnline(req, res, next) {
     }
 
     async login(req, res, next) {
-        const {login, password} = req.body
-        console.log(login)
-        const pool = await poolPromise
-        const request = pool.request()
-        const data = await request
-        .input('memb___id', sql.VarChar(10), login)
-        .query('SELECT memb.memb___id AS login, memb.memb__pwd AS password, memb.mail_addr AS email FROM dbo.MEMB_INFO memb WHERE memb.memb___id COLLATE Latin1_General_CS_AS = @memb___id')
-        const userData = data.recordset[0]
-        console.log(userData)
-        if (!userData) {
-            return next(ApiError.internal('User with this login not found!'))
+        try {
+            const { login, password } = req.body;
+            if (!login || !password) {
+                return next(ApiError.badRequest('Login and password are required!'));
+            }
+
+            const { rows } = await pool.query(
+                `SELECT "Id" AS id, "LoginName" AS login, "PasswordHash" AS "passwordHash", "EMail" AS email, "State" AS state
+                FROM data."Account"
+                WHERE LOWER("LoginName") = LOWER($1)
+                LIMIT 1`,
+                [login.trim()]
+            );
+
+            const userData = rows[0];
+            if (!userData) {
+                return next(ApiError.badRequest('User with this login not found!'));
+            }
+
+            if (userData.state === 1) {
+                return next(ApiError.forbidden('This account is blocked!'));
+            }
+
+            const comparePassword = await bcrypt.compare(password, userData.passwordHash);
+            if (!comparePassword) {
+                return next(ApiError.forbidden('Wrong password!'));
+            }
+
+            const token = generateJwt(userData.login, '', userData.email);
+            return res.json({ token });
+        } catch (err) {
+            console.error('Login error:', err);
+            return next(ApiError.internal('Authorization error'));
         }
-        // let comparePassword = await passMD5Check(password, login) 
-        let comparePassword = userData.password === password 
-        if (!comparePassword) {
-            return next(ApiError.forbidden('Wrong password!'))
-        }
-        const token = generateJwt(userData.login, userData.password, userData.email)
-        // const decoded = jwt.verify(token, process.env.SECRET_KEY)
-        // console.log(decoded)
-        return res.json({token})
     }
+
     async check(req, res, next) {
-        console.log(req.user)
-        const token = generateJwt(req.user.login, req.user.password, req.user.email)
-        return res.json({token})
+        const token = generateJwt(req.user.login, '', req.user.email);
+        return res.json({ token });
     }
+
     async getAccountCharacters(req, res, next) {
-        console.log(req.user);
-        const pool = await poolPromise
-        const request = pool.request()   
-        const data = await request
-        .input('id', sql.VarChar(10), req.user.login)
-        .query('SELECT name as cName, cLevel, mLevel, class as cClass, str as cStr, agi as cAgi, vit as cVit, ene as cEne, cmd as cCmd, cZen, mapNumber, posX as mapX, posY as mapY, reset as cReset, gReset as cGrandReset, online, charGuild FROM dbo.vwCharacters c WHERE c.id = @id')
-        return res.json(data.recordset)
+        try {
+            const login = req.user.login;
+
+            const { rows } = await pool.query(
+                `SELECT 
+                    c."Id" AS id,
+                    c."Name" AS "cName",
+                    c."CharacterSlot" AS slot,
+                    cc."Number" AS "cClass",
+                    COALESCE(lvl."Value", 1)::int AS "cLevel",
+                    COALESCE(mlvl."Value", 0)::int AS "mLevel",
+                    COALESCE(res."Value", 0)::int AS "cReset",
+                    0 AS "cGrandReset",
+                    COALESCE(str."Value", 0)::int AS "cStr",
+                    COALESCE(agi."Value", 0)::int AS "cAgi",
+                    COALESCE(vit."Value", 0)::int AS "cVit",
+                    COALESCE(ene."Value", 0)::int AS "cEne",
+                    COALESCE(cmd."Value", 0)::int AS "cCmd",
+                    COALESCE(inv."Money", 0)::bigint AS "cZen",
+                    COALESCE(gm."Number", 0)::int AS "mapNumber",
+                    c."PositionX"::int AS "mapX",
+                    c."PositionY"::int AS "mapY",
+                    g."Name" AS "charGuild"
+                FROM data."Character" c
+                INNER JOIN data."Account" a ON a."Id" = c."AccountId"
+                INNER JOIN config."CharacterClass" cc ON cc."Id" = c."CharacterClassId"
+                LEFT JOIN config."GameMapDefinition" gm ON gm."Id" = c."CurrentMapId"
+                LEFT JOIN data."ItemStorage" inv ON inv."Id" = c."InventoryId"
+                LEFT JOIN guild."GuildMember" gmem ON gmem."Id" = c."Id"
+                LEFT JOIN guild."Guild" g ON g."Id" = gmem."GuildId"
+                LEFT JOIN data."StatAttribute" lvl 
+                    ON lvl."CharacterId" = c."Id" AND lvl."DefinitionId" = '560931ad-0901-4342-b7f4-fd2e2fcc0563'
+                LEFT JOIN data."StatAttribute" mlvl 
+                    ON mlvl."CharacterId" = c."Id" AND mlvl."DefinitionId" = '70cd8c10-391a-4c51-9aa4-a854600e3a9f'
+                LEFT JOIN data."StatAttribute" res 
+                    ON res."CharacterId" = c."Id" AND res."DefinitionId" = '89a891a7-f9f9-4ab5-af36-12056e53a5f7'
+                LEFT JOIN data."StatAttribute" str 
+                    ON str."CharacterId" = c."Id" AND str."DefinitionId" = '123282fe-fead-448e-ad2c-baece939b4b1'
+                LEFT JOIN data."StatAttribute" agi 
+                    ON agi."CharacterId" = c."Id" AND agi."DefinitionId" = '1ae9c014-e3cd-4703-bd05-1b65f5f94ceb'
+                LEFT JOIN data."StatAttribute" vit 
+                    ON vit."CharacterId" = c."Id" AND vit."DefinitionId" = '6ca5c3a6-b109-45a5-87a7-fdcb107b4982'
+                LEFT JOIN data."StatAttribute" ene 
+                    ON ene."CharacterId" = c."Id" AND ene."DefinitionId" = '01b0ef28-f7a0-46b5-97ba-2b624a54cd75'
+                LEFT JOIN data."StatAttribute" cmd 
+                    ON cmd."CharacterId" = c."Id" AND cmd."DefinitionId" = '6af2c9df-3ae4-4721-8462-9a8ec7f56fe4'
+                WHERE LOWER(a."LoginName") = LOWER($1)
+                ORDER BY c."CharacterSlot" ASC`,
+                [login]
+            );
+
+            const { onlineSet } = getOnlineData();
+            const characters = rows.map((char) => ({
+                ...char,
+                online: onlineSet.has(char.cName) ? 1 : 0,
+            }));
+
+            return res.json(characters);
+        } catch (err) {
+            console.error('getAccountCharacters error:', err);
+            return next(ApiError.internal('Failed to load account characters'));
+        }
     }
     
     async getAccountInfo(req, res, next) {
-        console.log(req.user);
-        const pool = await poolPromise
-        const request = pool.request()   
-        const data = await request
-        .input('id', sql.VarChar(10), req.user.login)
-        .query('SELECT * FROM dbo.vwUsers u WHERE u.accName = @id')
-        return res.json(data.recordset[0])
+        try {
+            const login = req.user.login;
+
+            const { rows } = await pool.query(
+                `SELECT 
+                    a."LoginName" AS "accName",
+                    a."EMail" AS "eMail",
+                    a."RegistrationDate" AS "joinDate",
+                    a."SecurityCode" AS "securityCode",
+                    COALESCE(s."Money", 0) AS "accZen"
+                FROM data."Account" a
+                LEFT JOIN data."ItemStorage" s ON s."Id" = a."VaultId"
+                WHERE LOWER(a."LoginName") = LOWER($1)
+                LIMIT 1`,
+                [login]
+            );
+
+            const acc = rows[0];
+            if (!acc) {
+                return next(ApiError.badRequest('Account not found'));
+            }
+
+            const formattedJoinDate = acc.joinDate
+                ? new Date(acc.joinDate).toLocaleDateString('en-GB', {
+                    day: '2-digit',
+                    month: 'short',
+                    year: 'numeric',
+                })
+                : 'N/A';
+
+            return res.json({
+                accName: acc.accName,
+                eMail: acc.eMail,
+                joinDate: formattedJoinDate,
+                securityCode: acc.securityCode || 'Not set',
+                accZen: Number(acc.accZen) || 0,
+                credits: 0,
+                wCoinst: 0,
+                wCoinsP: 0,
+                goblinPoints: 0,
+            });
+        } catch (err) {
+            console.error('getAccountInfo error:', err);
+            return next(ApiError.internal('Failed to load account info'));
+        }
     }
+
 
     // async makeAccountCharacterReset(req, res) {
     //     const {name} = req.body

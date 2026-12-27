@@ -10847,6 +10847,85 @@ body {
   text-shadow: none;
 }
 
+.account_characters_wrapper {
+  display: -webkit-box;
+  display: -ms-flexbox;
+  display: flex;
+  -webkit-box-orient: vertical;
+  -webkit-box-direction: normal;
+      -ms-flex-direction: column;
+          flex-direction: column;
+  -webkit-box-align: center;
+      -ms-flex-align: center;
+          align-items: center;
+  width: 100%;
+  gap: 0.9em;
+}
+
+.account_chars_tabs {
+  display: -webkit-box;
+  display: -ms-flexbox;
+  display: flex;
+  -ms-flex-wrap: wrap;
+      flex-wrap: wrap;
+  -webkit-box-align: center;
+      -ms-flex-align: center;
+          align-items: center;
+  -webkit-box-pack: center;
+      -ms-flex-pack: center;
+          justify-content: center;
+  gap: 0.42em;
+  width: 100%;
+  -webkit-box-sizing: border-box;
+          box-sizing: border-box;
+  padding: 0.55em 0.65em;
+  border-radius: 0.4em;
+  background: rgba(20, 21, 25, 0.68);
+  border: 0.08em solid #3a3c44;
+}
+.account_chars_tabs .char_tab_btn {
+  cursor: pointer;
+  padding: 0.44em 0.85em;
+  font-family: inherit;
+  font-size: 0.72em;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: #b8bac2;
+  border-radius: 0.32em;
+  background: -webkit-gradient(linear, left top, left bottom, from(rgb(48, 49, 54)), to(rgb(31, 32, 37)));
+  background: linear-gradient(180deg, rgb(48, 49, 54) 0%, rgb(31, 32, 37) 100%);
+  border: 0.08em solid #43454d;
+  -webkit-box-shadow: 0 0.12em 0.3em rgba(0, 0, 0, 0.55);
+          box-shadow: 0 0.12em 0.3em rgba(0, 0, 0, 0.55);
+  text-shadow: none;
+  -webkit-transition: all 0.15s ease-in-out;
+  transition: all 0.15s ease-in-out;
+}
+.account_chars_tabs .char_tab_btn:hover {
+  color: #f3d5a5;
+  border-color: #a88754;
+  background: -webkit-gradient(linear, left top, left bottom, from(rgb(62, 64, 71)), to(rgb(41, 42, 47)));
+  background: linear-gradient(180deg, rgb(62, 64, 71) 0%, rgb(41, 42, 47) 100%);
+  -webkit-transform: translateY(-0.05em);
+          transform: translateY(-0.05em);
+}
+.account_chars_tabs .char_tab_btn.active {
+  color: #ffd166;
+  font-weight: 700;
+  border-color: #d4a359;
+  background: -webkit-gradient(linear, left top, left bottom, from(rgba(168, 135, 84, 0.35)), to(rgba(74, 60, 39, 0.62)));
+  background: linear-gradient(180deg, rgba(168, 135, 84, 0.35) 0%, rgba(74, 60, 39, 0.62) 100%);
+  -webkit-box-shadow: 0 0 0.5em rgba(212, 163, 89, 0.32);
+          box-shadow: 0 0 0.5em rgba(212, 163, 89, 0.32);
+}
+
+.no_chars_msg {
+  text-align: center;
+  color: #b8bac2;
+  padding: 1.5em 0;
+  font-size: 0.85em;
+}
+
 .user_info_container {
   display: -webkit-box;
   display: -ms-flexbox;

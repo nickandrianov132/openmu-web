@@ -14,13 +14,20 @@ import GPointsBar from "./userPanel/GPointsBar";
 import UserCurrency from "./userPanel/UserCurrency";
 
 
+// const MENU_ITEMS = [
+//     { label: "Grand Reset", route: ACCOUNT_CHARACTERS_GR_ROUTE, Icon: GiAngelWings },
+//     { label: "Reset", route: ACCOUNT_CHARACTERS_ROUTE, Icon: GiAura },
+//     { label: "Account", route: ACCOUNT_INFO_ROUTE, Icon: GiInfo },
+//     { label: "Vault", route: ACCOUNT_VAULT_ROUTE, Icon: GiLockedChest },
+//     { label: "Market", route: MARKET_ROUTE, Icon: GiScales },
+// ];
 const MENU_ITEMS = [
-    { label: "Grand Reset", route: ACCOUNT_CHARACTERS_GR_ROUTE, Icon: GiAngelWings },
-    { label: "Reset", route: ACCOUNT_CHARACTERS_ROUTE, Icon: GiAura },
-    { label: "Account", route: ACCOUNT_INFO_ROUTE, Icon: GiInfo },
-    { label: "Vault", route: ACCOUNT_VAULT_ROUTE, Icon: GiLockedChest },
-    { label: "Market", route: MARKET_ROUTE, Icon: GiScales },
+  { label: "Account", route: ACCOUNT_INFO_ROUTE, Icon: GiInfo },
+  { label: "Characters", route: ACCOUNT_CHARACTERS_ROUTE, Icon: GiAura },
+  { label: "Vault", route: ACCOUNT_VAULT_ROUTE, Icon: GiLockedChest },
+  { label: "Market", route: MARKET_ROUTE, Icon: GiScales },
 ];
+
 
 const UserPanel = () => {
     const { data: userInfo, isSuccess } = useFetchAccountInfoQuery();
@@ -81,82 +88,10 @@ const UserPanel = () => {
             </div>
 
             <SectionLinks />
-            <VipStatusBar />
+            {/* <VipStatusBar /> */}
             <UserCurrency />
         </div>
     );
 };
 
 export default UserPanel;
-
-// const UserPanel = () => {
-//     const {data: userInfo, isSuccess, isError, isLoading} = useFetchAccountInfoQuery()
-//     const dispatch = useDispatch()
-//     const navigate = useNavigate()
-
-//     useEffect(() => {
-//         if (isSuccess) {
-//             dispatch(updateUserInfo({accName: userInfo.accName, wCoins: userInfo.wCoinsC, gPoints: userInfo.goblinPoints, zen: Number(userInfo.accZen)}))
-//             // console.log(`userInfo was updated! ${userInfo.accName}`);
-//         }
-//     },[isSuccess, userInfo])
-//     const logoutHandler = () => {
-//         dispatch(logout())
-//         navigate(HOME_ROUTE)
-//     }
-//     // console.log(userInfo);
-
-//     return (
-//         <div className='user_panel'>
-//             {isSuccess && <div className="welcome_div"><span>Welcome <em>{userInfo.accName}</em> !</span></div>}
-
-//             <div className="user_panel_item_container">
-//                 <GiAngelWings className="user_panel_icon"/>
-//                 <a 
-//                     className='user_panel_item'
-//                     onClick={() => navigate(ACCOUNT_CHARACTERS_GR_ROUTE)}
-//                 >Grand Reset</a>
-//             </div>
-//             <div className="user_panel_item_container">
-//                 <GiAura className="user_panel_icon"/>
-//                 <a 
-//                     className='user_panel_item'
-//                     onClick={() => navigate(ACCOUNT_CHARACTERS_ROUTE)}
-//                 >Reset</a>
-//             </div>
-//             <div className="user_panel_item_container">
-//                 <GiInfo className="user_panel_icon" />
-//                 <a 
-//                     className='user_panel_item'
-//                     onClick={() => navigate(ACCOUNT_INFO_ROUTE)}
-//                 >Account</a>
-//             </div>
-//             <div className="user_panel_item_container">
-//                 <GiLockedChest className="user_panel_icon" />
-//                 <a 
-//                     className='user_panel_item'
-//                     onClick={() => navigate(ACCOUNT_VAULT_ROUTE)}
-//                 >Vault</a>
-//             </div>
-//             <div className="user_panel_item_container">
-//                 <GiScales className="user_panel_icon" />
-//                 <a 
-//                     className='user_panel_item'
-//                     onClick={() => navigate(MARKET_ROUTE)}
-//                 >Market</a>
-//             </div>
-//             <div className="user_panel_item_container">
-//                 <GiCancel className="user_panel_icon" />
-//                 <a 
-//                     className='user_panel_item'
-//                     onClick={logoutHandler}
-//                     >Logout</a>
-//             </div>
-//             <SectionLinks />
-//             <VipStatusBar />
-//             <UserCurrency />
-//         </div>
-//     );
-// }
-
-// export default UserPanel;

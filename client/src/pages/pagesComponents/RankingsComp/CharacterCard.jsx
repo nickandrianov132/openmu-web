@@ -69,10 +69,19 @@ function formatItemOptionText(opt) {
   
 }
 
-const CharacterCard = () => {
-    const {id} = useParams()
-    const {data, isLoading} = useFetchOneCharQuery(id)
-    const {data: inventoryData} = useFetchOneCharInventoryQuery(id)
+const CharacterCard = ({ characterData = null }) => {
+    const { id: paramId } = useParams();
+    const { data: fetchedData, isLoading: isFetchingChar } = useFetchOneCharQuery(paramId, {
+        skip: Boolean(characterData),
+    });
+
+    const data = characterData || fetchedData;
+    const isLoading = characterData ? false : isFetchingChar;
+    const charId = data?.id || paramId;
+
+    const { data: inventoryData } = useFetchOneCharInventoryQuery(charId, {
+        skip: !charId,
+    });
 
     const equippedSetCounts = useMemo(() => {
         const sets = {};
@@ -97,31 +106,18 @@ const CharacterCard = () => {
 
     // console.log(data);
     // console.log(inventoryData);
-    function setImg(){
-        let img = ''
-        if(!isLoading && (data.cClass === 4 || data.cClass === 6 || data.cClass === 7)) {
-            img = Images.dk
-        }
-        else if(!isLoading && (data.cClass === 0 || data.cClass === 2 || data.cClass === 3)) {
-            img = Images.wiz
-        }
-        else if(!isLoading && (data.cClass === 8 || data.cClass === 10 || data.cClass === 11)) {
-            img = Images.elf
-        } 
-        else if(!isLoading && (data.cClass === 20 || data.cClass === 22 || data.cClass === 30)) {
-            img = Images.summ
-        } 
-        else if (!isLoading && (data.cClass === 12 || data.cClass === 13)){
-            img = Images.mg
-        }
-        else if (!isLoading && (data.cClass === 16 || data.cClass === 17)){
-            img = Images.dl
-        }
-        else if (!isLoading && (data.cClass === 24 || data.cClass === 25)){
-            img = Images.rf
-        }
-        return img
+    function setImg() {
+        if (isLoading || !data) return '';
+        if (data.cClass === 4 || data.cClass === 6 || data.cClass === 7) return Images.dk;
+        if (data.cClass === 0 || data.cClass === 2 || data.cClass === 3) return Images.wiz;
+        if (data.cClass === 8 || data.cClass === 10 || data.cClass === 11) return Images.elf;
+        if (data.cClass === 20 || data.cClass === 22 || data.cClass === 23 || data.cClass === 30) return Images.summ;
+        if (data.cClass === 12 || data.cClass === 13) return Images.mg;
+        if (data.cClass === 16 || data.cClass === 17) return Images.dl;
+        if (data.cClass === 24 || data.cClass === 25) return Images.rf;
+        return '';
     }
+    
     let image = setImg();
 
     function pretyZen() {
@@ -429,10 +425,7 @@ const CharacterCard = () => {
                 );
             }}
             />
-  
-            </div>               
-            
-            
+            </div>                   
         </div>
     }
     </>

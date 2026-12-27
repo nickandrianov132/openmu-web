@@ -169,9 +169,10 @@ class CharacterController {
   }
 
    // 5. GET /api/character/inventory/:id — 12 слотов экипировки с опциями и Ancient-сетами
-  async getCharInventory(req, res, next) {
+ async getCharInventory(req, res, next) {
     try {
-      const name = req.params.id;
+      const id = req.params.id;
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 
       const query = `
         SELECT 
@@ -267,14 +268,14 @@ class CharacterController {
         LEFT JOIN config."PowerUpDefinition" pud_lvl ON iool."PowerUpDefinitionId" = pud_lvl."Id"
         LEFT JOIN config."AttributeDefinition" ad_lvl ON pud_lvl."TargetAttributeId" = ad_lvl."Id"
         LEFT JOIN config."PowerUpDefinitionValue" cve_lvl ON pud_lvl."BoostId" = cve_lvl."Id"
-        WHERE LOWER(c."Name") = LOWER($1)
+        WHERE ${isUuid ? 'c."Id" = $1' : 'LOWER(c."Name") = LOWER($1)'}
           AND i."ItemSlot" BETWEEN 0 AND 11
         GROUP BY i."Id", i."ItemSlot", i."Level", i."Durability", id_def."Durability", i."SocketCount", i."HasSkill",
                 id_def."Id", id_def."Group", id_def."Number", id_def."Name"
         ORDER BY i."ItemSlot" ASC;
       `;
 
-      const { rows } = await pool.query(query, [name]);
+      const { rows } = await pool.query(query, [id]);
 
       const formatted = rows.map((item) => {
         const excOptions = item.options.filter((o) => o.type?.includes('Excellent'));
