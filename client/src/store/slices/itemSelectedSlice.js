@@ -5,6 +5,7 @@ const initialState = {
     isVault: false,
     isWebstore: false,
     isSelected: false,
+    itemId: null,
     itemSlot: null,
     itemSerial: null,
     width: null,

@@ -9643,7 +9643,7 @@ body {
         gap: 1.1em;
         box-sizing: border-box;
         width: 100%;
-        min-height: 46em;
+        // min-height: 46em;
         padding: 1.4em 1em;
         background: $containers_bg;
         border: 0.08em solid rgba(168, 135, 84, 0.4);
@@ -10237,56 +10237,65 @@ body {
         }
 
         // Сетка сундука (размеры сохранены точно под vault.png)
+        // Сетка сундука 8x15 на всю ширину и высоту контейнера
         .vault_wrapper {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            width: 15em;
-            height: 30em;
-            background-size: cover;
-            background-repeat: no-repeat;
-            background-position: center;
+            width: 100%;
+            height: 28.125em;
+            padding: 0.25em;
+            box-sizing: border-box;
+            background: #0d0e12;
 
             .vault_grid {
+                position: relative;
                 width: 100%;
-                height: 90%;
+                height: 100%;
                 display: grid;
-                grid-gap: 0.1em;
-                justify-content: center;
-                margin-top: 0.2em;
-                margin-bottom: 0.2em;
-                grid-template-columns: repeat(8, minmax(0, 1.7em));
-                grid-template-rows: repeat(15, minmax(0, 1.75em));
+                grid-template-columns: repeat(8, 1fr);
+                grid-template-rows: repeat(15, 1fr);
+                gap: 0.12em;
 
+                // Пустые ячейки сетки
+                .vault_empty_slot {
+                    width: 100%;
+                    height: 100%;
+                    box-sizing: border-box;
+                    background: linear-gradient(180deg, rgba(22, 24, 30, 0.9) 0%, rgba(14, 15, 19, 0.95) 100%);
+                    border: 0.05em solid rgba(255, 255, 255, 0.05);
+                    border-radius: 0.15em;
+                    box-shadow: inset 0 0 0.25em rgba(0, 0, 0, 0.7);
+                    z-index: 1;
+                }
+
+                // Предметы поверх пустых ячеек
                 .vault_item {
+                    position: relative;
+                    z-index: 2;
                     display: flex;
                     align-items: center;
                     justify-content: center;
                     width: 100%;
                     height: 100%;
                     box-sizing: border-box;
-                    border: 0.05em solid rgba(255, 255, 255, 0.06);
+                    background: radial-gradient(circle, rgba(58, 72, 108, 0.35) 0%, rgba(20, 23, 32, 0.88) 100%);
+                    border: 0.06em solid rgba(168, 135, 84, 0.45);
                     border-radius: 0.2em;
-                    background-size: cover;
-                    background-repeat: no-repeat;
-                    background-position: center;
                     transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
                     cursor: pointer;
 
                     &:hover {
-                        border-color: rgba(212, 163, 89, 0.65);
-                        background-color: rgba(212, 163, 89, 0.12);
+                        border-color: rgba(212, 163, 89, 0.85);
+                        background: radial-gradient(circle, rgba(212, 163, 89, 0.22) 0%, rgba(28, 30, 38, 0.92) 100%);
                     }
 
                     &.selected {
                         border: 0.08em solid #5ce0a8;
-                        background-color: rgba(46, 160, 112, 0.22);
+                        background: radial-gradient(circle, rgba(46, 160, 112, 0.28) 0%, rgba(20, 32, 28, 0.92) 100%);
                         box-shadow: inset 0 0 0.45em rgba(92, 224, 168, 0.55), 0 0 0.35em rgba(92, 224, 168, 0.4);
                     }
 
                     .vault_item_image {
-                        max-width: 85%;
-                        max-height: 85%;
+                        max-width: 86%;
+                        max-height: 86%;
                         object-fit: contain;
                         pointer-events: none;
                     }

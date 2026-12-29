@@ -2,7 +2,7 @@ import { useFetchOneCharInventoryQuery, useFetchOneCharQuery } from '../../../se
 import { useParams } from 'react-router';
 import Images from '../../../assets/Images';
 import { checkCharClass, checkLocation } from '../../../utils/functions';
-import { getEmptySlotImage, getEnchItemGlowType, getItemDetails, getItemIconPath, getItemName, getItemTitleColor, isArmor, isCapeDL, isMagicWeapon, isWeapon } from '../../../utils/muItemsFunctions';
+import { formatItemOptionText, getEmptySlotImage, getEnchItemGlowType, getItemDetails, getItemIconPath, getItemName, getItemTitleColor, isArmor, isCapeDL, isMagicWeapon, isWeapon } from '../../../utils/muItemsFunctions';
 import { Tooltip } from 'react-tooltip';
 import { useMemo } from 'react';
 
@@ -14,60 +14,6 @@ const EXC_RANK_CONFIG = {
   5: { label: 'Epic',     color: '#ff5c33' }, // оранжево-красный
 };
 
-const LEVEL_DIVISORS = { 1: 20, 2: 16, 3: 10, 4: 8, 5: 5 };
-const KILL_DIVISORS = { 1: 25, 2: 20, 3: 15, 4: 10, 5: 5 };
-
-function formatItemOptionText(opt) {
-  const attr = opt.attribute || '';
-  const val = Number(opt.value) || 0;
-  const rank = opt.level > 0 ? opt.level : 1;
-
-  // 1. Mana / Life after monster kill (+Mana/25 .. +Mana/5)
-  if (attr.includes('Mana recover after Monster kill')) {
-    const divisor = val > 0 ? Math.round(1 / val) : (KILL_DIVISORS[rank] || 20);
-    return `Increases mana after hunting monsters +Mana/${divisor}`;
-  }
-  if (attr.includes('Health recover after Monster kill')) {
-    const divisor = val > 0 ? Math.round(1 / val) : (KILL_DIVISORS[rank] || 20);
-    return `Increases life after hunting monsters +Life/${divisor}`;
-  }
-
-  // 2. Increase Damage / Wizardry +level/20 .. +level/5 (ТОЛЬКО для Excellent опций!)
-  if (opt.type?.includes('Excellent') && attr.includes('Physical Base Damage') && !attr.includes('Increase')) {
-    const divisor = val > 0 && val < 1 ? Math.round(1 / val) : (LEVEL_DIVISORS[rank] || 20);
-    return `Increase Damage +level/${divisor}`;
-  }
-  if (opt.type?.includes('Excellent') && attr.includes('Wizardry Base Damage') && !attr.includes('Increase')) {
-    const divisor = val > 0 && val < 1 ? Math.round(1 / val) : (LEVEL_DIVISORS[rank] || 20);
-    return `Increase Wizardry +level/${divisor}`;
-  }
-
-  // 3. Базовая неранговая Exc-опция (level === 0, value === 0)
-  if (opt.type?.includes('Excellent') && val === 0 && opt.level === 0) {
-    if (attr.includes('Excellent Damage Chance')) return `${attr} +4%`;
-    if (attr.includes('Attack Speed')) return `${attr} +3`;
-  }
-
-  // 4. Множители вида 1.01 .. 1.25 -> +1% .. +25%
-  if (val > 1 && val < 2 && opt.type !== 'Option') {
-    const percent = Math.round((val - 1) * 100);
-    return `${attr} +${percent}%`;
-  }
-
-  // 5. Дробные проценты вида 0.01 .. 0.5 -> +1% .. +50%
-  if (val > 0 && val < 1) {
-    const percent = Math.round(val * 1000) / 10;
-    return `${attr} +${percent}%`;
-  }
-  if (opt.type?.includes('Ancient')) {
-  const bonus = opt.level === 2 ? 10 : 5;
-  return `${attr || 'Increase Stamina'} +${bonus}`;
-  }
-
-  // 6. Плоские числа (Attack Speed +15, Base Defense +8 и т.д.)
-  return val > 0 ? `${attr} +${val}` : attr;
-  
-}
 
 const CharacterCard = ({ characterData = null }) => {
     const { id: paramId } = useParams();

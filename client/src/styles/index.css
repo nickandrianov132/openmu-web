@@ -11090,7 +11090,6 @@ body {
   -webkit-box-sizing: border-box;
           box-sizing: border-box;
   width: 100%;
-  min-height: 46em;
   padding: 1.4em 1em;
   background: -webkit-gradient(linear, left bottom, left top, from(rgb(37, 38, 41)), color-stop(18%, rgb(40, 42, 45)), color-stop(44%, rgb(37, 39, 42)), color-stop(63%, rgb(39, 40, 43)), color-stop(80%, rgb(45, 46, 49)), to(rgb(48, 49, 52)));
   background: linear-gradient(0deg, rgb(37, 38, 41) 0%, rgb(40, 42, 45) 18%, rgb(37, 39, 42) 44%, rgb(39, 40, 43) 63%, rgb(45, 46, 49) 80%, rgb(48, 49, 52) 100%);
@@ -11784,36 +11783,24 @@ body {
   border-bottom: 0.08em solid rgba(168, 135, 84, 0.35);
 }
 .account_vault_store .account_vault_container .vault_container .vault_wrapper {
-  display: -webkit-box;
-  display: -ms-flexbox;
-  display: flex;
-  -webkit-box-align: center;
-      -ms-flex-align: center;
-          align-items: center;
-  -webkit-box-pack: center;
-      -ms-flex-pack: center;
-          justify-content: center;
-  width: 15em;
-  height: 30em;
-  background-size: cover;
-  background-repeat: no-repeat;
-  background-position: center;
+  width: 100%;
+  height: 28.125em;
+  padding: 0.25em;
+  -webkit-box-sizing: border-box;
+          box-sizing: border-box;
+  background: #0d0e12;
 }
 .account_vault_store .account_vault_container .vault_container .vault_wrapper .vault_grid {
+  position: relative;
   width: 100%;
-  height: 90%;
+  height: 100%;
   display: -ms-grid;
   display: grid;
-  grid-gap: 0.1em;
-  -webkit-box-pack: center;
-      -ms-flex-pack: center;
-          justify-content: center;
-  margin-top: 0.2em;
-  margin-bottom: 0.2em;
-  -ms-grid-columns: minmax(0, 1.7em) 0.1em minmax(0, 1.7em) 0.1em minmax(0, 1.7em) 0.1em minmax(0, 1.7em) 0.1em minmax(0, 1.7em) 0.1em minmax(0, 1.7em) 0.1em minmax(0, 1.7em) 0.1em minmax(0, 1.7em);
-  grid-template-columns: repeat(8, minmax(0, 1.7em));
-  -ms-grid-rows: minmax(0, 1.75em) 0.1em minmax(0, 1.75em) 0.1em minmax(0, 1.75em) 0.1em minmax(0, 1.75em) 0.1em minmax(0, 1.75em) 0.1em minmax(0, 1.75em) 0.1em minmax(0, 1.75em) 0.1em minmax(0, 1.75em) 0.1em minmax(0, 1.75em) 0.1em minmax(0, 1.75em) 0.1em minmax(0, 1.75em) 0.1em minmax(0, 1.75em) 0.1em minmax(0, 1.75em) 0.1em minmax(0, 1.75em) 0.1em minmax(0, 1.75em);
-  grid-template-rows: repeat(15, minmax(0, 1.75em));
+  -ms-grid-columns: 1fr 0.12em 1fr 0.12em 1fr 0.12em 1fr 0.12em 1fr 0.12em 1fr 0.12em 1fr 0.12em 1fr;
+  grid-template-columns: repeat(8, 1fr);
+  -ms-grid-rows: 1fr 0.12em 1fr 0.12em 1fr 0.12em 1fr 0.12em 1fr 0.12em 1fr 0.12em 1fr 0.12em 1fr 0.12em 1fr 0.12em 1fr 0.12em 1fr 0.12em 1fr 0.12em 1fr 0.12em 1fr 0.12em 1fr;
+  grid-template-rows: repeat(15, 1fr);
+  gap: 0.12em;
 }
 .account_vault_store .account_vault_container .vault_container .vault_wrapper .vault_grid > *:nth-child(1) {
   -ms-grid-row: 1;
@@ -12295,7 +12282,22 @@ body {
   -ms-grid-row: 29;
   -ms-grid-column: 15;
 }
+.account_vault_store .account_vault_container .vault_container .vault_wrapper .vault_grid .vault_empty_slot {
+  width: 100%;
+  height: 100%;
+  -webkit-box-sizing: border-box;
+          box-sizing: border-box;
+  background: -webkit-gradient(linear, left top, left bottom, from(rgba(22, 24, 30, 0.9)), to(rgba(14, 15, 19, 0.95)));
+  background: linear-gradient(180deg, rgba(22, 24, 30, 0.9) 0%, rgba(14, 15, 19, 0.95) 100%);
+  border: 0.05em solid rgba(255, 255, 255, 0.05);
+  border-radius: 0.15em;
+  -webkit-box-shadow: inset 0 0 0.25em rgba(0, 0, 0, 0.7);
+          box-shadow: inset 0 0 0.25em rgba(0, 0, 0, 0.7);
+  z-index: 1;
+}
 .account_vault_store .account_vault_container .vault_container .vault_wrapper .vault_grid .vault_item {
+  position: relative;
+  z-index: 2;
   display: -webkit-box;
   display: -ms-flexbox;
   display: flex;
@@ -12309,11 +12311,9 @@ body {
   height: 100%;
   -webkit-box-sizing: border-box;
           box-sizing: border-box;
-  border: 0.05em solid rgba(255, 255, 255, 0.06);
+  background: radial-gradient(circle, rgba(58, 72, 108, 0.35) 0%, rgba(20, 23, 32, 0.88) 100%);
+  border: 0.06em solid rgba(168, 135, 84, 0.45);
   border-radius: 0.2em;
-  background-size: cover;
-  background-repeat: no-repeat;
-  background-position: center;
   -webkit-transition: border-color 0.15s ease, background-color 0.15s ease, -webkit-box-shadow 0.15s ease;
   transition: border-color 0.15s ease, background-color 0.15s ease, -webkit-box-shadow 0.15s ease;
   transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
@@ -12321,18 +12321,18 @@ body {
   cursor: pointer;
 }
 .account_vault_store .account_vault_container .vault_container .vault_wrapper .vault_grid .vault_item:hover {
-  border-color: rgba(212, 163, 89, 0.65);
-  background-color: rgba(212, 163, 89, 0.12);
+  border-color: rgba(212, 163, 89, 0.85);
+  background: radial-gradient(circle, rgba(212, 163, 89, 0.22) 0%, rgba(28, 30, 38, 0.92) 100%);
 }
 .account_vault_store .account_vault_container .vault_container .vault_wrapper .vault_grid .vault_item.selected {
   border: 0.08em solid #5ce0a8;
-  background-color: rgba(46, 160, 112, 0.22);
+  background: radial-gradient(circle, rgba(46, 160, 112, 0.28) 0%, rgba(20, 32, 28, 0.92) 100%);
   -webkit-box-shadow: inset 0 0 0.45em rgba(92, 224, 168, 0.55), 0 0 0.35em rgba(92, 224, 168, 0.4);
           box-shadow: inset 0 0 0.45em rgba(92, 224, 168, 0.55), 0 0 0.35em rgba(92, 224, 168, 0.4);
 }
 .account_vault_store .account_vault_container .vault_container .vault_wrapper .vault_grid .vault_item .vault_item_image {
-  max-width: 85%;
-  max-height: 85%;
+  max-width: 86%;
+  max-height: 86%;
   -o-object-fit: contain;
      object-fit: contain;
   pointer-events: none;

@@ -3,6 +3,7 @@ let cache = {
   totalOnline: 0,
   characters: [],
   onlineSet: new Set(),
+  onlineAccountsSet: new Set(),
   lastUpdated: 0,
 };
 
@@ -15,7 +16,7 @@ async function fetchOnlineFromOpenMU() {
       headers: {
         'X-Api-Key': apiKey,
       },
-      signal: AbortSignal.timeout(4000), // таймаут 4 секунды, чтобы не висеть
+      signal: AbortSignal.timeout(4000),
     });
 
     if (!response.ok) {
@@ -24,12 +25,14 @@ async function fetchOnlineFromOpenMU() {
 
     const data = await response.json();
     const characters = Array.isArray(data.characters) ? data.characters : [];
+    const accounts = Array.isArray(data.accounts) ? data.accounts : [];
 
     cache = {
       isServerOnline: true,
       totalOnline: Number(data.totalOnline) || 0,
       characters,
-      onlineSet: new Set(characters.map((c) => c.name)),
+      onlineSet: new Set(characters.map((c) => c.name).filter(Boolean)),
+      onlineAccountsSet: new Set(accounts.map((acc) => acc?.toLowerCase()).filter(Boolean)),
       lastUpdated: Date.now(),
     };
   } catch (err) {
@@ -39,6 +42,7 @@ async function fetchOnlineFromOpenMU() {
       totalOnline: 0,
       characters: [],
       onlineSet: new Set(),
+      onlineAccountsSet: new Set(),
       lastUpdated: Date.now(),
     };
   }
@@ -53,7 +57,19 @@ function getOnlineData() {
   return cache;
 }
 
+function isAccountOnline(loginName) {
+  if (!loginName) return false;
+  return cache.onlineAccountsSet.has(loginName.toLowerCase());
+}
+
+async function checkAccountOnlineLive(loginName) {
+  await fetchOnlineFromOpenMU();
+  return isAccountOnline(loginName);
+}
+
 module.exports = {
   startOnlinePolling,
   getOnlineData,
+  isAccountOnline,
+  checkAccountOnlineLive,
 };

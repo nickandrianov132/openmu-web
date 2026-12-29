@@ -9,6 +9,14 @@ const bcrypt = require('bcrypt');
 const path = require('path');
 const fs = require('fs');
 
+const { checkAccountOnlineLive } = require('../services/onlineService');
+const {
+  getStorageItems,
+  findFreeSlotForItem,
+  ensureAccountStorages,
+} = require('../services/itemStorageService');
+
+
 
 const generateJwt = (login, password, email) => {
     return  jwt.sign(
@@ -17,21 +25,21 @@ const generateJwt = (login, password, email) => {
               {expiresIn: '1h'}
             )
 }
-async function checkUserOnline(accId, next) {
-    try{
-        const pool = await poolPromise
-        const request = pool.request()
-        const accountStatus = await request
-        .input('accountId', sql.VarChar(10), accId)
-        .query('SELECT ConnectStat FROM dbo.MEMB_STAT ms WHERE ms.memb___id = @accountId')
-        if (accountStatus.recordset.length === 0) {
-            return next(ApiError.badRequest("User not found, please log-in the game at least once!"));
-        }
-        return accountStatus.recordset[0].ConnectStat
-    } catch(err) {
-        return next(ApiError.badRequest(err.message));
-    }
-}
+// async function checkUserOnline(accId, next) {
+//     try{
+//         const pool = await poolPromise
+//         const request = pool.request()
+//         const accountStatus = await request
+//         .input('accountId', sql.VarChar(10), accId)
+//         .query('SELECT ConnectStat FROM dbo.MEMB_STAT ms WHERE ms.memb___id = @accountId')
+//         if (accountStatus.recordset.length === 0) {
+//             return next(ApiError.badRequest("User not found, please log-in the game at least once!"));
+//         }
+//         return accountStatus.recordset[0].ConnectStat
+//     } catch(err) {
+//         return next(ApiError.badRequest(err.message));
+//     }
+// }
 // const md5Pass = (pass, login) => {
 //     const passHash = md5(pass + login)
 //     console.log(`passHash: ${passHash}`)
@@ -56,359 +64,359 @@ async function checkUserOnline(accId, next) {
 //             return checkPwd
 //     }
 // }
-const ITEM_SIZE = 32;
-const GRID_WIDTH = 8; // Сетка склада: 8 колонок
-const GRID_HEIGHT = 15; // Сетка склада: 15 строк
-const TOTAL_SLOTS = 120;
-const MAX_SLOTS = 120; // Ограничение основного склада
-function getExcOptions(excByte) {
-    return {
-        firstOpt: !!(excByte & 1),
-        secondOpt: !!(excByte & 2),
-        thirdOpt: !!(excByte & 4),
-        fourthOpt: !!(excByte & 8),
-        fifthOpt: !!(excByte & 16),
-        sixthOpt: !!(excByte & 32),
-    }
-}
-function getIsExc(excOptObj) {
-    if ( excOptObj.firstOpt || excOptObj.secondOpt || excOptObj.thirdOpt || excOptObj.fourthOpt || excOptObj.fifthOpt || excOptObj.sixthOpt) {
-        return true
-    } else {
-        return false
-    }
-}
-function parseInventory(rawData) {
-    if (!rawData) return [];
-    const buffer = Buffer.isBuffer(rawData) ? rawData : Buffer.from(rawData.replace('0x', ''), 'hex');
-    const inventory = [];
-    const maxBytes = Math.min(buffer.length, 120 * ITEM_SIZE);
+// const ITEM_SIZE = 32;
+// const GRID_WIDTH = 8; // Сетка склада: 8 колонок
+// const GRID_HEIGHT = 15; // Сетка склада: 15 строк
+// const TOTAL_SLOTS = 120;
+// const MAX_SLOTS = 120; // Ограничение основного склада
+// function getExcOptions(excByte) {
+//     return {
+//         firstOpt: !!(excByte & 1),
+//         secondOpt: !!(excByte & 2),
+//         thirdOpt: !!(excByte & 4),
+//         fourthOpt: !!(excByte & 8),
+//         fifthOpt: !!(excByte & 16),
+//         sixthOpt: !!(excByte & 32),
+//     }
+// }
+// function getIsExc(excOptObj) {
+//     if ( excOptObj.firstOpt || excOptObj.secondOpt || excOptObj.thirdOpt || excOptObj.fourthOpt || excOptObj.fifthOpt || excOptObj.sixthOpt) {
+//         return true
+//     } else {
+//         return false
+//     }
+// }
+// function parseInventory(rawData) {
+//     if (!rawData) return [];
+//     const buffer = Buffer.isBuffer(rawData) ? rawData : Buffer.from(rawData.replace('0x', ''), 'hex');
+//     const inventory = [];
+//     const maxBytes = Math.min(buffer.length, 120 * ITEM_SIZE);
 
-    for (let i = 0; i < maxBytes; i += ITEM_SIZE) {
-        const item = buffer.subarray(i, i + ITEM_SIZE);
-        const  slotIndex = i / ITEM_SIZE;
-        // если первый байт 0xFF, значит слот пуст
-        if (item.length < ITEM_SIZE) continue;
-        if (item[0] === 0xFF) {
-            inventory.push({
-            slot: slotIndex,
-            cat: null
-        })
-        }
-        else {
-            inventory.push({
-                slot: slotIndex,
-                ...decodeIGCNItem(item)
-            })
+//     for (let i = 0; i < maxBytes; i += ITEM_SIZE) {
+//         const item = buffer.subarray(i, i + ITEM_SIZE);
+//         const  slotIndex = i / ITEM_SIZE;
+//         // если первый байт 0xFF, значит слот пуст
+//         if (item.length < ITEM_SIZE) continue;
+//         if (item[0] === 0xFF) {
+//             inventory.push({
+//             slot: slotIndex,
+//             cat: null
+//         })
+//         }
+//         else {
+//             inventory.push({
+//                 slot: slotIndex,
+//                 ...decodeIGCNItem(item)
+//             })
 
-        }
-    }
-    return inventory;
-}
-function decodeIGCNItem(buf) {
-    // Базовый ID и Группа (Category)
-    // console.log([...buf.subarray(0,16)]);
-    const itemCategory = (buf[9] >> 4) & 0x0F;
-    let itemIndex = buf[0];
-    // let hotByte = buf;
-    // console.log(hotByte);
-    if ((buf[7] & 0x80) !== 0) {
-        itemIndex += 256;
-    }
-    const fullId = (itemCategory * 512) + itemIndex;
-    // Уровень предмета (Level)
-    const levelByte = buf[1];
-    const level = (levelByte >> 3) & 15; // Биты 3,4,5,6
-    // Опции
-    const hasSkill = !!(levelByte & 128);
-    const hasLuck = !!(levelByte & 4);
-    // Excellent опции (Байт 7)
-    const excOption = buf[7];
-    // Серийный номер (Serial) - для удаления/перемещения/проверки итема важно для аукциона!
-    const serial = buf.readUInt32LE(16);
-    // Socket / Elementsl статы (начинаются с 11 байта в S9)
-    const sockets = [buf[11], buf[12], buf[13], buf[14], buf[15]];
-    // Ancient 
-    const categoryByte = buf[8];
-    const ancientValue = categoryByte & 0x0F; // Маска для младших 4 бит
-    const isAncient = ancientValue > 0;
-    const byte1 = buf[1];
-    const byte7 = buf[7];
+//         }
+//     }
+//     return inventory;
+// }
+// function decodeIGCNItem(buf) {
+//     // Базовый ID и Группа (Category)
+//     // console.log([...buf.subarray(0,16)]);
+//     const itemCategory = (buf[9] >> 4) & 0x0F;
+//     let itemIndex = buf[0];
+//     // let hotByte = buf;
+//     // console.log(hotByte);
+//     if ((buf[7] & 0x80) !== 0) {
+//         itemIndex += 256;
+//     }
+//     const fullId = (itemCategory * 512) + itemIndex;
+//     // Уровень предмета (Level)
+//     const levelByte = buf[1];
+//     const level = (levelByte >> 3) & 15; // Биты 3,4,5,6
+//     // Опции
+//     const hasSkill = !!(levelByte & 128);
+//     const hasLuck = !!(levelByte & 4);
+//     // Excellent опции (Байт 7)
+//     const excOption = buf[7];
+//     // Серийный номер (Serial) - для удаления/перемещения/проверки итема важно для аукциона!
+//     const serial = buf.readUInt32LE(16);
+//     // Socket / Elementsl статы (начинаются с 11 байта в S9)
+//     const sockets = [buf[11], buf[12], buf[13], buf[14], buf[15]];
+//     // Ancient 
+//     const categoryByte = buf[8];
+//     const ancientValue = categoryByte & 0x0F; // Маска для младших 4 бит
+//     const isAncient = ancientValue > 0;
+//     const byte1 = buf[1];
+//     const byte7 = buf[7];
 
-    let is380pvpOpt = false;
-    const canHave380 = allowed380Items.some(x => x.cat === itemCategory && x.index === itemIndex);
-    if (canHave380) {
-        const hasAnyPvpBit = (buf[8] > 0 && buf[8] !== 0xff) ||
-                             (buf[9] > 0 && buf[9] !== 0xff) ||
-                             (buf[10] > 0 && buf[10] !== 0xff);
-        if (hasAnyPvpBit) {
-            is380pvpOpt = true;
-        }
-    }
-    // harmony options (старшие 4 бита - ID опции, младшие 4 бита - Level опции )
-    const harmonyByte = buf[10]; // 11-й байт
-    const hasHarmony =  harmonyByte !== 0 && harmonyByte !== 255;
-    const harmonyType = hasHarmony ? (harmonyByte & 0xF0) >> 4 : 0;  // ID опции
-    const harmonyLevel = hasHarmony ? (harmonyByte & 0x0F) : 0;     // уровень опции
-    const harmonyTypeGroup = getHarmonyTypeGroup(itemCategory);
-    // add Options
-    let addOption = (byte1 & 3); 
-    if (byte7 & 64) {
-        addOption += 4;
-    }
-    const addValue = addOption * 4;
-    let addName = "";
-    if (addValue > 0) {
-        if (itemCategory >= 0 && itemCategory <= 5) addName = `Additional Damage +${addValue}`;
-        else if (itemCategory === 6) addName = `Additional Defense Rate +${addValue}`;
-        else if (itemCategory > 6 && itemCategory <= 12) addName = `Additional Defense +${addValue}`;
-        else if (itemCategory === 13) addName = `Automatic Hp recovery +${addValue / 4}%`;
-        else addName = `Additional +${addValue}`;
-    }
-    function getHarmonyTypeGroup(category) {
-        if (category >= 0 && category <= 4) return 1;    // Physical
-        if (category === 5) return 2;                   // Magical
-        if (category >=6 && category <= 12) return 3;   // Defensive
-        else return null
-    }
-    const width = getItemSizes(itemCategory, itemIndex).width
-    const height = getItemSizes(itemCategory, itemIndex).height
+//     let is380pvpOpt = false;
+//     const canHave380 = allowed380Items.some(x => x.cat === itemCategory && x.index === itemIndex);
+//     if (canHave380) {
+//         const hasAnyPvpBit = (buf[8] > 0 && buf[8] !== 0xff) ||
+//                              (buf[9] > 0 && buf[9] !== 0xff) ||
+//                              (buf[10] > 0 && buf[10] !== 0xff);
+//         if (hasAnyPvpBit) {
+//             is380pvpOpt = true;
+//         }
+//     }
+//     // harmony options (старшие 4 бита - ID опции, младшие 4 бита - Level опции )
+//     const harmonyByte = buf[10]; // 11-й байт
+//     const hasHarmony =  harmonyByte !== 0 && harmonyByte !== 255;
+//     const harmonyType = hasHarmony ? (harmonyByte & 0xF0) >> 4 : 0;  // ID опции
+//     const harmonyLevel = hasHarmony ? (harmonyByte & 0x0F) : 0;     // уровень опции
+//     const harmonyTypeGroup = getHarmonyTypeGroup(itemCategory);
+//     // add Options
+//     let addOption = (byte1 & 3); 
+//     if (byte7 & 64) {
+//         addOption += 4;
+//     }
+//     const addValue = addOption * 4;
+//     let addName = "";
+//     if (addValue > 0) {
+//         if (itemCategory >= 0 && itemCategory <= 5) addName = `Additional Damage +${addValue}`;
+//         else if (itemCategory === 6) addName = `Additional Defense Rate +${addValue}`;
+//         else if (itemCategory > 6 && itemCategory <= 12) addName = `Additional Defense +${addValue}`;
+//         else if (itemCategory === 13) addName = `Automatic Hp recovery +${addValue / 4}%`;
+//         else addName = `Additional +${addValue}`;
+//     }
+//     function getHarmonyTypeGroup(category) {
+//         if (category >= 0 && category <= 4) return 1;    // Physical
+//         if (category === 5) return 2;                   // Magical
+//         if (category >=6 && category <= 12) return 3;   // Defensive
+//         else return null
+//     }
+//     const width = getItemSizes(itemCategory, itemIndex).width
+//     const height = getItemSizes(itemCategory, itemIndex).height
 
-    return {
-        cat: itemCategory,
-        id: itemIndex,
-        is380Opt: is380pvpOpt,
-        fullId: fullId,
-        level: level,
-        addOpt: addName,
-        hasHarmony: hasHarmony,
-        harmonyTypeGroup: harmonyTypeGroup,
-        harmonyType: harmonyType,
-        harmonyLevel: harmonyLevel,
-        skill: hasSkill,
-        luck: hasLuck,
-        isExc: getIsExc(getExcOptions(excOption)),
-        exc: getExcOptions(excOption),
-        serial: serial.toString(16).toUpperCase(),
-        sockets: sockets,
-        isAncient: isAncient, 
-        ancGroup: isAncient ? ancientValue : null,
-        isPentagram: itemCategory === 12 && itemIndex >= 200, // Пример логики
-        hex: buf.toString('hex'),
-        width: width,
-        height: height,
-        itemCategory: getCategoryId(itemCategory, itemIndex)
-    }
-}
+//     return {
+//         cat: itemCategory,
+//         id: itemIndex,
+//         is380Opt: is380pvpOpt,
+//         fullId: fullId,
+//         level: level,
+//         addOpt: addName,
+//         hasHarmony: hasHarmony,
+//         harmonyTypeGroup: harmonyTypeGroup,
+//         harmonyType: harmonyType,
+//         harmonyLevel: harmonyLevel,
+//         skill: hasSkill,
+//         luck: hasLuck,
+//         isExc: getIsExc(getExcOptions(excOption)),
+//         exc: getExcOptions(excOption),
+//         serial: serial.toString(16).toUpperCase(),
+//         sockets: sockets,
+//         isAncient: isAncient, 
+//         ancGroup: isAncient ? ancientValue : null,
+//         isPentagram: itemCategory === 12 && itemIndex >= 200, // Пример логики
+//         hex: buf.toString('hex'),
+//         width: width,
+//         height: height,
+//         itemCategory: getCategoryId(itemCategory, itemIndex)
+//     }
+// }
 
-async function createRewardItemByName(itemName) {
-    try {
-        // 1. Загружаем ваш откорректированный JSON-склад
-        const jsonPath = path.join(__dirname, '../reward_templates.json');
-        const fileData = fs.readFileSync(jsonPath, 'utf-8');
-        const templates = JSON.parse(fileData);
+// async function createRewardItemByName(itemName) {
+//     try {
+//         // 1. Загружаем ваш откорректированный JSON-склад
+//         const jsonPath = path.join(__dirname, '../reward_templates.json');
+//         const fileData = fs.readFileSync(jsonPath, 'utf-8');
+//         const templates = JSON.parse(fileData);
 
-        // 2. Ищем предмет по имени
-        const itemTemplate = templates.find(item => item.name === itemName);
-        if (!itemTemplate) {
-            console.error(`[Ошибка]: Предмет с именем "${itemName}" не найден в reward_templates.json`);
-            return null;
-        }
+//         // 2. Ищем предмет по имени
+//         const itemTemplate = templates.find(item => item.name === itemName);
+//         if (!itemTemplate) {
+//             console.error(`[Ошибка]: Предмет с именем "${itemName}" не найден в reward_templates.json`);
+//             return null;
+//         }
 
-        // 3. Вызываем процедуру WZ_GetItemSerial для получения уникального серийника
-        const pool = await poolPromise
-        const request = pool.request()
-        const serialResult = await request.query('EXEC dbo.WZ_GetItemSerial');
+//         // 3. Вызываем процедуру WZ_GetItemSerial для получения уникального серийника
+//         const pool = await poolPromise
+//         const request = pool.request()
+//         const serialResult = await request.query('EXEC dbo.WZ_GetItemSerial');
         
-        if (!serialResult.recordset.length) {
-            throw new Error("Serial was not created on DB");
-        }
+//         if (!serialResult.recordset.length) {
+//             throw new Error("Serial was not created on DB");
+//         }
 
-        // Забираем числовое значение серийника (используя ваш проверенный метод Object.values)
-        const rawSerial = Object.values(serialResult.recordset[0])[0];
-        const newSerial = Number(rawSerial);
+//         // Забираем числовое значение серийника (используя ваш проверенный метод Object.values)
+//         const rawSerial = Object.values(serialResult.recordset[0])[0];
+//         const newSerial = Number(rawSerial);
 
-        console.log(`[Успех]: Сгенерирован серийный номер ${newSerial} для предмета ${itemName}`);
+//         console.log(`[Успех]: Сгенерирован серийный номер ${newSerial} для предмета ${itemName}`);
 
-        // 4. Собираем финальный 32-байтный буфер предмета
-        // Убираем '0x', если вдруг он есть в начале строки шаблона
-        const cleanHex = itemTemplate.hexTemplate.replace(/^0x/i, '');
-        const itemBuffer = Buffer.from(cleanHex, 'hex');
+//         // 4. Собираем финальный 32-байтный буфер предмета
+//         // Убираем '0x', если вдруг он есть в начале строки шаблона
+//         const cleanHex = itemTemplate.hexTemplate.replace(/^0x/i, '');
+//         const itemBuffer = Buffer.from(cleanHex, 'hex');
 
-        // Вшиваем новый серийный номер (UInt32LE) строго на 16-й байт (как требует S9 сборка)
-        itemBuffer.writeUInt32LE(newSerial, 16);
-        // console.log(decodeIGCNItem(itemBuffer));
-        return itemBuffer;
+//         // Вшиваем новый серийный номер (UInt32LE) строго на 16-й байт (как требует S9 сборка)
+//         itemBuffer.writeUInt32LE(newSerial, 16);
+//         // console.log(decodeIGCNItem(itemBuffer));
+//         return itemBuffer;
 
-    } catch (err) {
-        console.error("Ошибка при генерации призового предмета:", err);
-        throw err;
-    }
-}
+//     } catch (err) {
+//         console.error("Ошибка при генерации призового предмета:", err);
+//         throw err;
+//     }
+// }
 // createRewardItemByName('Bone Blade')
 
-function moveItemToMarket(originalBuffer, slotId, expectedSerial) {
-    // 1. Проверяем, что запрашиваемый слот входит в разрешенные первые 120 слотов
-    console.log(`expectedSerial: ${expectedSerial}`);
-    if (slotId < 0 || slotId >= MAX_SLOTS) {
-        return { success: false, error: 'Доступны для продажи только предметы из основного склада(слоты 0-119)'};
-    } 
-    const offset = slotId * ITEM_SIZE;
-    // 2. Вырезаем 32 байта конкретного предмета
-    const itemBuffer = originalBuffer.subarray(offset, offset + ITEM_SIZE);
-    // Надежная проверка, слот пуст только если все 32 байта пустые (0xFF)
-    if (itemBuffer.every(byte => byte === 0xFF)) {
-        return { success: false, error:'Выбранный слот на складе пуст'}; 
-    }
-    // Проверяем на пустоту: если первый байт 0xFF, или весь буфер в 0xFF
-    // if (itemBuffer[0] === 0xFF) {
-    // throw new Error('Выбранный слот на складе пуст'); 
-    // }
-    //3. Декодируем предмет  функцией (создаем чистую копию буфера)
-    const decodedItem = decodeIGCNItem(Buffer.from(itemBuffer));
-    // 4. Проверка безопасности по серийному номеру
-    // Приводим обе строки к верхнему регистру, чтобы избежать ошибок регистра ('e71c1600' vs 'E71C1600')
-    if (!decodedItem.serial || decodedItem.serial.toUpperCase() !== expectedSerial.toUpperCase()) {
-        return { success: false, error: 'Анти-чит: Серийный номер предмета в базе данных не совпадает с запросом фронтенда'};
-    } 
-    //5. Генерируем HEX-строку предмета для записи в таблицу dbo.market
-    const itemHex = itemBuffer.toString('hex').toUpperCase();
-    // 6. Вырезаем предмет: создаем копию всего буфера склада (все 7680 байт)
-    const newWarehouseBuffer = Buffer.from(originalBuffer);
-    // Забиваем 32 байта этого слота значениями 0xFF (удаляем вещь со склада)
-    newWarehouseBuffer.fill(0xFF, offset, offset + ITEM_SIZE);
-    return {
-    success: true,
-    itemHex,
-    expectedSerial: decodedItem.serial,
-    newWarehouseBuffer
-    };
-}
+// function moveItemToMarket(originalBuffer, slotId, expectedSerial) {
+//     // 1. Проверяем, что запрашиваемый слот входит в разрешенные первые 120 слотов
+//     console.log(`expectedSerial: ${expectedSerial}`);
+//     if (slotId < 0 || slotId >= MAX_SLOTS) {
+//         return { success: false, error: 'Доступны для продажи только предметы из основного склада(слоты 0-119)'};
+//     } 
+//     const offset = slotId * ITEM_SIZE;
+//     // 2. Вырезаем 32 байта конкретного предмета
+//     const itemBuffer = originalBuffer.subarray(offset, offset + ITEM_SIZE);
+//     // Надежная проверка, слот пуст только если все 32 байта пустые (0xFF)
+//     if (itemBuffer.every(byte => byte === 0xFF)) {
+//         return { success: false, error:'Выбранный слот на складе пуст'}; 
+//     }
+//     // Проверяем на пустоту: если первый байт 0xFF, или весь буфер в 0xFF
+//     // if (itemBuffer[0] === 0xFF) {
+//     // throw new Error('Выбранный слот на складе пуст'); 
+//     // }
+//     //3. Декодируем предмет  функцией (создаем чистую копию буфера)
+//     const decodedItem = decodeIGCNItem(Buffer.from(itemBuffer));
+//     // 4. Проверка безопасности по серийному номеру
+//     // Приводим обе строки к верхнему регистру, чтобы избежать ошибок регистра ('e71c1600' vs 'E71C1600')
+//     if (!decodedItem.serial || decodedItem.serial.toUpperCase() !== expectedSerial.toUpperCase()) {
+//         return { success: false, error: 'Анти-чит: Серийный номер предмета в базе данных не совпадает с запросом фронтенда'};
+//     } 
+//     //5. Генерируем HEX-строку предмета для записи в таблицу dbo.market
+//     const itemHex = itemBuffer.toString('hex').toUpperCase();
+//     // 6. Вырезаем предмет: создаем копию всего буфера склада (все 7680 байт)
+//     const newWarehouseBuffer = Buffer.from(originalBuffer);
+//     // Забиваем 32 байта этого слота значениями 0xFF (удаляем вещь со склада)
+//     newWarehouseBuffer.fill(0xFF, offset, offset + ITEM_SIZE);
+//     return {
+//     success: true,
+//     itemHex,
+//     expectedSerial: decodedItem.serial,
+//     newWarehouseBuffer
+//     };
+// }
 
-function getItemSizes(cat, id) {
-    let item = `${cat}_${id}`
-    console.log(item);
-    return { width: itemsList[item].Width, height: itemsList[item].Height}
-}
-function getCategoryId(cat, id) {
-    if (cat === 0 ) return 18
-    if (cat === 1) return 1
-    if (cat === 2) {
-        if (id <=6) {
-            return 1
-        } 
-        else if (id > 6) {
-            return 2
-        } else {
-            return 17
-        }   
-    }
-    if (cat === 3) return 3
-    if (cat === 4) return 4
-    if (cat === 5) return 5
-    if (cat === 6) return 6
-    if (cat === 7) return 7
-    if (cat === 8) return 8
-    if (cat === 9) return 9
-    if (cat === 10) return 10
-    if (cat === 11) return 11
-    if (cat === 12) {
-        if (id === 0 || id === 1 || id === 2 || id === 3 || id === 4 || id === 5 || id === 6 || id === 36 || id === 37 || id === 38 || id === 39 || id === 40 || id === 41 || id === 42 || id === 43 || id === 49 || id === 130 || id === 131 || id === 132 || id === 133 || id === 134 || id === 135 || id === 262 || id === 263 || id === 264 || id === 265 || id === 266 || id === 267 || id === 268) {
-            return 12
-        } else if (id === 7 || id === 8 || id === 9 || id === 10 || id === 11 || id === 12 || id === 13 || id === 14 || id === 16 || id === 17 || id === 18 || id === 19 || id === 21 || id === 22 || id === 23 || id === 24 || id === 35 || id === 44 || id === 45 || id === 46 || id === 47 || id === 48) {
-            return 15
-        } else if (id === 15 || id === 30 || id === 31 || id === 136 || id === 137 || id === 138 || id === 139 || id === 140 || id === 141 || id === 142 || id === 143) {
-            return 16
-        } else {
-            return 17
-        }
-    }
-    if (cat === 13 ) {
-        if (id === 30) {
-            return 12
-        }
-        else if (id === 8 || id === 9 || id === 20 || id === 21 || id === 22 || id === 23 || id === 24 || id === 38) {
-            return 13
-        }
-        else if (id === 12 || id === 13 || id === 25 || id === 26 || id === 27 || id === 28) {
-            return 14
-        }
-        else {
-            return 17
-        }
-    }
-    if (cat === 14) {
-        if (id === 13 || id === 14 || id === 16 || id === 22 || id === 31 || id === 41 || id === 42 || id === 43 || id === 44) {
-            return 16
-        }
-    }
-    if (cat === 15) return 15
-    return 17
-}
+// function getItemSizes(cat, id) {
+//     let item = `${cat}_${id}`
+//     console.log(item);
+//     return { width: itemsList[item].Width, height: itemsList[item].Height}
+// }
+// function getCategoryId(cat, id) {
+//     if (cat === 0 ) return 18
+//     if (cat === 1) return 1
+//     if (cat === 2) {
+//         if (id <=6) {
+//             return 1
+//         } 
+//         else if (id > 6) {
+//             return 2
+//         } else {
+//             return 17
+//         }   
+//     }
+//     if (cat === 3) return 3
+//     if (cat === 4) return 4
+//     if (cat === 5) return 5
+//     if (cat === 6) return 6
+//     if (cat === 7) return 7
+//     if (cat === 8) return 8
+//     if (cat === 9) return 9
+//     if (cat === 10) return 10
+//     if (cat === 11) return 11
+//     if (cat === 12) {
+//         if (id === 0 || id === 1 || id === 2 || id === 3 || id === 4 || id === 5 || id === 6 || id === 36 || id === 37 || id === 38 || id === 39 || id === 40 || id === 41 || id === 42 || id === 43 || id === 49 || id === 130 || id === 131 || id === 132 || id === 133 || id === 134 || id === 135 || id === 262 || id === 263 || id === 264 || id === 265 || id === 266 || id === 267 || id === 268) {
+//             return 12
+//         } else if (id === 7 || id === 8 || id === 9 || id === 10 || id === 11 || id === 12 || id === 13 || id === 14 || id === 16 || id === 17 || id === 18 || id === 19 || id === 21 || id === 22 || id === 23 || id === 24 || id === 35 || id === 44 || id === 45 || id === 46 || id === 47 || id === 48) {
+//             return 15
+//         } else if (id === 15 || id === 30 || id === 31 || id === 136 || id === 137 || id === 138 || id === 139 || id === 140 || id === 141 || id === 142 || id === 143) {
+//             return 16
+//         } else {
+//             return 17
+//         }
+//     }
+//     if (cat === 13 ) {
+//         if (id === 30) {
+//             return 12
+//         }
+//         else if (id === 8 || id === 9 || id === 20 || id === 21 || id === 22 || id === 23 || id === 24 || id === 38) {
+//             return 13
+//         }
+//         else if (id === 12 || id === 13 || id === 25 || id === 26 || id === 27 || id === 28) {
+//             return 14
+//         }
+//         else {
+//             return 17
+//         }
+//     }
+//     if (cat === 14) {
+//         if (id === 13 || id === 14 || id === 16 || id === 22 || id === 31 || id === 41 || id === 42 || id === 43 || id === 44) {
+//             return 16
+//         }
+//     }
+//     if (cat === 15) return 15
+//     return 17
+// }
 
-function findFreeSlotForItem(parsedInventory, newItemWidth, newItemHeight) {
-    // 1. Создаем пустую виртуальную матрицу 8x15, заполненную нулями (0 - свободно)
-    const grid = Array(GRID_HEIGHT).fill(null).map(() => Array(GRID_WIDTH).fill(0));
-    // 2. Размечаем (закрашиваем) матрицу предметами, которые УЖЕ лежат на складе
-    for (const item of parsedInventory) {
-        if (item.cat === null || item.cat === undefined) continue; // Пропускаем пустыеслоты
-        // Вычисляем координаты верхнего левого угла предмета в сетке
-        const itemX = item.slot % GRID_WIDTH;
-        const itemY = Math.floor(item.slot / GRID_WIDTH);
-        // Получаем реальные размеры этого предмета из справочника
-        const { width, height } = getItemSizes(item.cat, item.id);
-        // Помечаем все клетки, которые занимает этот предмет, единицей (1 - занято)
-        for (let y = itemY; y < itemY + height; y++) {
-            for (let x = itemX; x < itemX + width; x++) {
-            // Защита от выхода за границы (на случай багнутых предметов в БД)
-                if (y < GRID_HEIGHT && x < GRID_WIDTH) {
-                    grid[y][x] = 1;
-                }
-            }
-        }
-    }
-    // 3. Ищем место для НОВОГО предмета (сканируем сетку сверху вниз, слева направо)
-    for (let y = 0; y <= GRID_HEIGHT - newItemHeight; y++) {
-        for (let x = 0; x <= GRID_WIDTH - newItemWidth; x++) {
-            let canFit = true;
-            // Проверяем, свободен ли прямоугольник размером (newItemWidth x newItemHeight)
-            for (let checkY = y; checkY < y + newItemHeight; checkY++) {
-                for (let checkX = x; checkX < x + newItemWidth; checkX++) {
-                    if (grid[checkY][checkX] === 1) {
-                        canFit = false; // Наткнулись на занятую клетку
-                        break;
-                    }
-                }
-                if(!canFit) break;
-            }
-            // Если весь прямоугольник оказался свободным — мы нашли идеальныйслот!
-            if (canFit) {
-                // Переводим координаты (X, Y) обратно в плоский ID слота (0-119)
-                const targetSlotId = (y * GRID_WIDTH) + x;
-                return targetSlotId;
-            }
-        }
-    } // Если прошли всю сетку и никуда не влезло
-    return null;
-}
+// function findFreeSlotForItem(parsedInventory, newItemWidth, newItemHeight) {
+//     // 1. Создаем пустую виртуальную матрицу 8x15, заполненную нулями (0 - свободно)
+//     const grid = Array(GRID_HEIGHT).fill(null).map(() => Array(GRID_WIDTH).fill(0));
+//     // 2. Размечаем (закрашиваем) матрицу предметами, которые УЖЕ лежат на складе
+//     for (const item of parsedInventory) {
+//         if (item.cat === null || item.cat === undefined) continue; // Пропускаем пустыеслоты
+//         // Вычисляем координаты верхнего левого угла предмета в сетке
+//         const itemX = item.slot % GRID_WIDTH;
+//         const itemY = Math.floor(item.slot / GRID_WIDTH);
+//         // Получаем реальные размеры этого предмета из справочника
+//         const { width, height } = getItemSizes(item.cat, item.id);
+//         // Помечаем все клетки, которые занимает этот предмет, единицей (1 - занято)
+//         for (let y = itemY; y < itemY + height; y++) {
+//             for (let x = itemX; x < itemX + width; x++) {
+//             // Защита от выхода за границы (на случай багнутых предметов в БД)
+//                 if (y < GRID_HEIGHT && x < GRID_WIDTH) {
+//                     grid[y][x] = 1;
+//                 }
+//             }
+//         }
+//     }
+//     // 3. Ищем место для НОВОГО предмета (сканируем сетку сверху вниз, слева направо)
+//     for (let y = 0; y <= GRID_HEIGHT - newItemHeight; y++) {
+//         for (let x = 0; x <= GRID_WIDTH - newItemWidth; x++) {
+//             let canFit = true;
+//             // Проверяем, свободен ли прямоугольник размером (newItemWidth x newItemHeight)
+//             for (let checkY = y; checkY < y + newItemHeight; checkY++) {
+//                 for (let checkX = x; checkX < x + newItemWidth; checkX++) {
+//                     if (grid[checkY][checkX] === 1) {
+//                         canFit = false; // Наткнулись на занятую клетку
+//                         break;
+//                     }
+//                 }
+//                 if(!canFit) break;
+//             }
+//             // Если весь прямоугольник оказался свободным — мы нашли идеальныйслот!
+//             if (canFit) {
+//                 // Переводим координаты (X, Y) обратно в плоский ID слота (0-119)
+//                 const targetSlotId = (y * GRID_WIDTH) + x;
+//                 return targetSlotId;
+//             }
+//         }
+//     } // Если прошли всю сетку и никуда не влезло
+//     return null;
+// }
 
 
-async function findOneUserEmail(email) {
-    const pool = await poolPromise
-    const request = pool.request()
-    const acc = await request
-    .input('mail_addr', sql.VarChar(50), email)
-    .query('SELECT memb.mail_addr AS user_email FROM dbo.MEMB_INFO memb WHERE memb.mail_addr = @mail_addr')
-    return acc
-}
-async function findOneUserLogin(login) {
-    const pool = await poolPromise
-    const request = pool.request()
-    const acc = await request
-    .input('memb___id', sql.VarChar(10), login)
-    .query('SELECT memb.memb___id AS user_login FROM dbo.MEMB_INFO memb WHERE memb.memb___id = @memb___id')
-    return acc
-}
+// async function findOneUserEmail(email) {
+//     const pool = await poolPromise
+//     const request = pool.request()
+//     const acc = await request
+//     .input('mail_addr', sql.VarChar(50), email)
+//     .query('SELECT memb.mail_addr AS user_email FROM dbo.MEMB_INFO memb WHERE memb.mail_addr = @mail_addr')
+//     return acc
+// }
+// async function findOneUserLogin(login) {
+//     const pool = await poolPromise
+//     const request = pool.request()
+//     const acc = await request
+//     .input('memb___id', sql.VarChar(10), login)
+//     .query('SELECT memb.memb___id AS user_login FROM dbo.MEMB_INFO memb WHERE memb.memb___id = @memb___id')
+//     return acc
+// }
 async function findUserInvoice(uuid) {
     const pool = await poolPromise
     const request = pool.request()
@@ -417,14 +425,14 @@ async function findUserInvoice(uuid) {
     .query('SELECT cp.accLogin FROM dbo.cryptocloud_payment cp  WHERE cp.uuid = @uuid')
     return invoice
 }
-async function findUserAnswer(answer) {
-    const pool = await poolPromise
-    const request = pool.request()
-    const acc = await request
-    .input('fpas_answ', sql.VarChar(10), answer)
-    .query('SELECT memb.memb___id AS user_login FROM dbo.MEMB_INFO memb WHERE memb.fpas_answ = @fpas_answ')
-    return acc
-}
+// async function findUserAnswer(answer) {
+//     const pool = await poolPromise
+//     const request = pool.request()
+//     const acc = await request
+//     .input('fpas_answ', sql.VarChar(10), answer)
+//     .query('SELECT memb.memb___id AS user_login FROM dbo.MEMB_INFO memb WHERE memb.fpas_answ = @fpas_answ')
+//     return acc
+// }
 
 async function findVoteUserMUOGG(login, site) {
     const pool = await poolPromise
@@ -1065,277 +1073,306 @@ async checkUserOnline(req, res, next) {
         }
     }
 
-
-    // async makeAccountCharacterReset(req, res) {
-    //     const {name} = req.body
-    //     const pool = await poolPromise
-    //     const request = pool.request()
-    //     const data = await request
-    //     .input('cName', sql.VarChar(10), name)
-    //     .execute('dbo.Reset_system7')
-    //     return res.json(data.recordset[0].Result)
-    // }
-    // async makeAccountCharacterGrandReset(req, res) {
-    //     const {name} = req.body
-    //     const pool = await poolPromise
-    //     const request = pool.request()
-    //     const data = await request
-    //     .input('cName', sql.VarChar(10), name)
-    //     .execute('dbo.GrandReset_system1')
-    //     return res.json(data.recordset[0].Result)
-    // }
-async makeAccountCharacterReset(req, res) {
-    const { name } = req.body;
-    const pool = await poolPromise;
-    
-    // Initialize transaction for data safety
-    const transaction = new sql.Transaction(pool);
-
+  // 1. GET /api/user/auth/accountvault
+  async getAccountVaultInfo(req, res, next) {
     try {
-        await transaction.begin();
-        const request = new sql.Request(transaction);
+      const storages = await ensureAccountStorages(req.user.login);
+      if (!storages) {
+        return next(ApiError.badRequest('Account not found!'));
+      }
+      if (!storages.vaultId) {
+        return next(ApiError.badRequest('Your Vault/Warehouse not found! Open your Vault in the game at least once.'));
+      }
 
-        // -----------------------------------------------------------------
-        // STEP 1: Fetch character basic data including gReset field
-        // -----------------------------------------------------------------
-        const statusResult = await request
-            .input('cName', sql.VarChar(10), name)
-            .query(`
-                SELECT c.online, ch.Inventory, c.class as cClass, c.reset as cReset, c.gReset
-                FROM dbo.vwCharacters c
-                JOIN dbo.Character ch ON c.name = ch.Name
-                WHERE c.name = @cName
-            `);
-
-        if (!statusResult.recordset.length) {
-            await transaction.rollback();
-            return res.status(400).json({ error: "Character or account not found." });
-        }
-
-        const { online, Inventory, cClass, cReset, gReset } = statusResult.recordset[0];
-        console.log(`gReset: ${gReset}`);
-        // Check if the player is eligible for the 10th reset reward
-        // Enforce strict condition: current resets must be 9 AND grand resets must be 0
-        const is10thReset = (cReset === 9 && gReset === 0);
-
-        // -----------------------------------------------------------------
-        // STEP 2: Online Status Check (Enforced for ALL resets)
-        // -----------------------------------------------------------------
-        if (online === 1) {
-            await transaction.rollback();
-            return res.status(400).json({ error: "Character is currently online! Please log out first." });
-        }
-
-        let prizeBuffer = null;
-        let prizeItemName = null;
-
-        // -----------------------------------------------------------------
-        // STEP 3: Handle specific logic for the 10th Reset Reward
-        // -----------------------------------------------------------------
-        if (is10thReset) {
-            // Check for fully empty main inventory (bag)
-            // Equipment is 384 bytes, main bag is the next 2048 bytes
-            const mainInventoryBuf = Inventory.slice(384, 384 + 2048);
-            const isInventoryEmpty = mainInventoryBuf.every(byte => byte === 0xFF);
-
-            if (!isInventoryEmpty) {
-                await transaction.rollback();
-                return res.status(400).json({ error: "Inventory must be empty to claim the 10th reset reward!" });
-            }
-
-            // Determine item name via your class reward mapper
-            prizeItemName = getClassReward(cReset, gReset, cClass);
-            console.log(`itemPrize: ${prizeItemName}`);
-            if (!prizeItemName) {
-                await transaction.rollback();
-                return res.status(400).json({ error: "Reward item not found for your character class at reset 10." });
-            }
-
-            console.log(`[Reward Reset]: Character "${name}" (Class ID: ${cClass}, gReset: ${gReset}) is eligible for: "${prizeItemName}"`);
-
-            // Generate the 32-byte item buffer with a fresh DB serial inside the active transaction
-            prizeBuffer = await createRewardItemByName(prizeItemName);
-
-            if (!prizeBuffer) {
-                await transaction.rollback();
-                return res.status(500).json({ error: "Failed to generate reward item buffer from templates." });
-            }
-        }
-
-        // -----------------------------------------------------------------
-        // STEP 4: Execute game procedure for standard reset system
-        // -----------------------------------------------------------------
-        const procResult = await request.execute('dbo.Reset_system7');
-        
-        if (!procResult.recordset.length) {
-            await transaction.rollback();
-            return res.status(400).json({ error: "Game reset procedure did not return a response." });
-        }
-
-        const systemResult = procResult.recordset.Result;
-
-        // Validate the core game procedure result status
-        if (systemResult === 0 || systemResult === "error") {
-            await transaction.rollback();
-            return res.status(400).json({ error: "Game requirements for resetting are not met (Zen, Level, etc.)." });
-        }
-
-        // -----------------------------------------------------------------
-        // STEP 5: Inject reward into inventory buffer (Only on 10th reset)
-        // -----------------------------------------------------------------
-        if (is10thReset && prizeBuffer) {
-            const updatedInventory = Buffer.from(Inventory);
-            
-            // Copy the 32-byte item to the very first slot of the bag (offset 384)
-            prizeBuffer.copy(updatedInventory, 384);
-
-            // Update the binary inventory array in the database
-            await request
-                .input('updatedInv', sql.VarBinary, updatedInventory)
-                .query('UPDATE dbo.Character SET Inventory = @updatedInv WHERE Name = @cName');
-        }
-
-        // Commit transaction if all validations passed successfully
-        await transaction.commit();
-
-        const successMessage = is10thReset 
-            ? `You received your reset reward: "${prizeItemName}"`
-            : `Reset completed successfully!`;
-
-        return res.json({ 
-            success: true, 
-            message: successMessage, 
-            result: systemResult 
-        });
-
+      const items = await getStorageItems(storages.vaultId, [0, 119]);
+      return res.json({
+        items,
+        zen: Number(storages.vaultZen),
+      });
     } catch (err) {
-        // Safe rollback on any unhandled runtime exceptions
-        if (transaction.isOpen) {
-            await transaction.rollback();
+      console.error('Error in getAccountVaultInfo:', err);
+      return next(ApiError.badRequest(err.message));
+    }
+  }
+
+  // 2. GET /api/user/auth/accountwebstore
+  async getAccountWebstore(req, res, next) {
+    try {
+      const storages = await ensureAccountStorages(req.user.login);
+      if (!storages) {
+        return next(ApiError.badRequest('Account not found!'));
+      }
+
+      const items = await getStorageItems(storages.webstoreStorageId, [0, 119]);
+      return res.json({
+        items,
+        zen: Number(storages.webZen),
+      });
+    } catch (err) {
+      console.error('Error in getAccountWebstore:', err);
+      return next(ApiError.badRequest(err.message));
+    }
+  }
+
+  // 3. POST /api/user/auth/accountvault/moveItemToWebstore
+  async moveItemToWebstore(req, res, next) {
+    const { itemId, serial, slotId } = req.body;
+    const targetItemId = itemId || serial;
+    const loginName = req.user.login;
+
+    if (!targetItemId && slotId === undefined) {
+      return next(ApiError.badRequest('Item identifier is required!'));
+    }
+
+    const client = await pool.connect();
+    try {
+      const isOnline = await checkAccountOnlineLive(loginName);
+      if (isOnline) {
+        return next(ApiError.badRequest('Please log-out from the game!'));
+      }
+
+      await client.query('BEGIN');
+
+      const storages = await ensureAccountStorages(loginName, client);
+      if (!storages || !storages.vaultId) {
+        await client.query('ROLLBACK');
+        return next(ApiError.badRequest('Vault/Warehouse not found!'));
+      }
+
+      // Находим предмет в игровом Vault (блокируем строку FOR UPDATE)
+      const itemQuery = targetItemId
+        ? `SELECT i."Id", i."ItemSlot", id_def."Width"::int AS "width", id_def."Height"::int AS "height"
+           FROM data."Item" i
+           JOIN config."ItemDefinition" id_def ON i."DefinitionId" = id_def."Id"
+           WHERE i."Id" = $1 AND i."ItemStorageId" = $2
+           FOR UPDATE OF i`
+        : `SELECT i."Id", i."ItemSlot", id_def."Width"::int AS "width", id_def."Height"::int AS "height"
+           FROM data."Item" i
+           JOIN config."ItemDefinition" id_def ON i."DefinitionId" = id_def."Id"
+           WHERE i."ItemSlot" = $1 AND i."ItemStorageId" = $2
+           FOR UPDATE OF i`;
+
+      const itemRes = await client.query(itemQuery, [targetItemId || slotId, storages.vaultId]);
+      if (itemRes.rows.length === 0) {
+        await client.query('ROLLBACK');
+        return next(ApiError.badRequest('Item not found in your Vault!'));
+      }
+
+      const targetItem = itemRes.rows[0];
+
+      // Читаем занятые слоты в WebStore
+      const webItemsRes = await client.query(
+        `SELECT i."ItemSlot"::int AS "slot", id_def."Width"::int AS "width", id_def."Height"::int AS "height"
+         FROM data."Item" i
+         JOIN config."ItemDefinition" id_def ON i."DefinitionId" = id_def."Id"
+         WHERE i."ItemStorageId" = $1`,
+        [storages.webstoreStorageId]
+      );
+
+      const freeSlot = findFreeSlotForItem(webItemsRes.rows, targetItem.width, targetItem.height);
+      if (freeSlot === null) {
+        await client.query('ROLLBACK');
+        return next(
+          ApiError.badRequest(
+            `Not enough space in your Web-store for this item (${targetItem.width}x${targetItem.height})!`
+          )
+        );
+      }
+
+      // Переносим предмет: просто меняем ItemStorageId и ItemSlot!
+      await client.query(
+        `UPDATE data."Item"
+         SET "ItemStorageId" = $1, "ItemSlot" = $2
+         WHERE "Id" = $3`,
+        [storages.webstoreStorageId, freeSlot, targetItem.Id]
+      );
+
+      await client.query('COMMIT');
+      return res.json({
+        success: true,
+        message: 'Item successfully moved to Web-store!',
+      });
+    } catch (err) {
+      await client.query('ROLLBACK');
+      console.error('Error in moveItemToWebstore:', err);
+      return next(ApiError.internal(err.message));
+    } finally {
+      client.release();
+    }
+  }
+
+  // 4. POST /api/user/auth/accountvault/moveItemToVault
+  async moveItemToVault(req, res, next) {
+    const { itemId, serial, slotId } = req.body;
+    const targetItemId = itemId || serial;
+    const loginName = req.user.login;
+
+    if (!targetItemId && slotId === undefined) {
+      return next(ApiError.badRequest('Item identifier is required!'));
+    }
+
+    const client = await pool.connect();
+    try {
+      const isOnline = await checkAccountOnlineLive(loginName);
+      if (isOnline) {
+        return next(ApiError.badRequest('Please log-out from the game!'));
+      }
+
+      await client.query('BEGIN');
+
+      const storages = await ensureAccountStorages(loginName, client);
+      if (!storages || !storages.vaultId) {
+        await client.query('ROLLBACK');
+        return next(ApiError.badRequest('Vault/Warehouse not found! Open your Vault in the game at least once.'));
+      }
+
+      const itemQuery = targetItemId
+        ? `SELECT i."Id", i."ItemSlot", id_def."Width"::int AS "width", id_def."Height"::int AS "height"
+           FROM data."Item" i
+           JOIN config."ItemDefinition" id_def ON i."DefinitionId" = id_def."Id"
+           WHERE i."Id" = $1 AND i."ItemStorageId" = $2
+           FOR UPDATE OF i`
+        : `SELECT i."Id", i."ItemSlot", id_def."Width"::int AS "width", id_def."Height"::int AS "height"
+           FROM data."Item" i
+           JOIN config."ItemDefinition" id_def ON i."DefinitionId" = id_def."Id"
+           WHERE i."ItemSlot" = $1 AND i."ItemStorageId" = $2
+           FOR UPDATE OF i`;
+
+      const itemRes = await client.query(itemQuery, [targetItemId || slotId, storages.webstoreStorageId]);
+      if (itemRes.rows.length === 0) {
+        await client.query('ROLLBACK');
+        return next(ApiError.badRequest('Item not found in your Web-store!'));
+      }
+
+      const targetItem = itemRes.rows[0];
+
+      // Читаем занятые слоты в игровом Vault (0..119)
+      const vaultItemsRes = await client.query(
+        `SELECT i."ItemSlot"::int AS "slot", id_def."Width"::int AS "width", id_def."Height"::int AS "height"
+         FROM data."Item" i
+         JOIN config."ItemDefinition" id_def ON i."DefinitionId" = id_def."Id"
+         WHERE i."ItemStorageId" = $1 AND i."ItemSlot" BETWEEN 0 AND 119`,
+        [storages.vaultId]
+      );
+
+      const freeSlot = findFreeSlotForItem(vaultItemsRes.rows, targetItem.width, targetItem.height);
+      if (freeSlot === null) {
+        await client.query('ROLLBACK');
+        return next(ApiError.badRequest('Not enough space in your Vault/Warehouse!'));
+      }
+
+      await client.query(
+        `UPDATE data."Item"
+         SET "ItemStorageId" = $1, "ItemSlot" = $2
+         WHERE "Id" = $3`,
+        [storages.vaultId, freeSlot, targetItem.Id]
+      );
+
+      await client.query('COMMIT');
+      return res.json({
+        success: true,
+        message: 'Item successfully sent to Vault/Warehouse!',
+      });
+    } catch (err) {
+      await client.query('ROLLBACK');
+      console.error('Error in moveItemToVault:', err);
+      return next(ApiError.internal(err.message));
+    } finally {
+      client.release();
+    }
+  }
+
+  // 5. POST /api/user/auth/accountvault/moveZen
+  async moveZen(req, res, next) {
+    const { amount, direction } = req.body; // 'to_web' | 'to_game'
+    const loginName = req.user.login;
+    const GAME_ZEN_LIMIT = 999999999; // или 2000000000 в зависимости от настроек сервера
+    const zenAmount = parseInt(amount, 10);
+
+    if (isNaN(zenAmount) || zenAmount <= 0) {
+      return next(ApiError.badRequest('Wrong Zen amount for transferring!'));
+    }
+    if (direction !== 'to_web' && direction !== 'to_game') {
+      return next(ApiError.badRequest('Wrong Zen transfer direction!'));
+    }
+
+    const client = await pool.connect();
+    try {
+        const isOnline = await checkAccountOnlineLive(loginName);
+        if (isOnline) {
+        return next(ApiError.badRequest('Please log-out from the game for Zen transferring.'));
         }
-        console.error("Critical error in makeAccountCharacterReset method:", err);
-        return res.status(500).json({ error: "Internal server error." });
+
+        await client.query('BEGIN');
+
+        const storages = await ensureAccountStorages(loginName, client);
+        if (!storages || !storages.vaultId) {
+        await client.query('ROLLBACK');
+        return next(
+          ApiError.badRequest('Your Vault/Warehouse is not yet created, please log-in to the game and open your Vault at least once.')
+        );
+        }
+
+        if (direction === 'to_web') {
+        // Из игры (data."ItemStorage"."Money") -> на сайт (web.account_storage."WebZen")
+        const deductRes = await client.query(
+          `UPDATE data."ItemStorage"
+           SET "Money" = "Money" - $1
+           WHERE "Id" = $2 AND "Money" >= $1
+           RETURNING "Money"`,
+          [zenAmount, storages.vaultId]
+        );
+
+        if (deductRes.rows.length === 0) {
+          await client.query('ROLLBACK');
+          return next(ApiError.badRequest('Not enough Zen in your Vault/Warehouse for transfer!'));
+        }
+
+        await client.query(
+          `UPDATE web.account_storage
+           SET "WebZen" = "WebZen" + $1
+           WHERE "AccountId" = $2`,
+          [zenAmount, storages.accountId]
+        );
+        } else {
+        // С сайта (web.account_storage."WebZen") -> в игру (data."ItemStorage"."Money")
+        const vaultRes = await client.query(
+          `SELECT "Money"::bigint AS "money"
+           FROM data."ItemStorage"
+           WHERE "Id" = $1
+           FOR UPDATE`,
+          [storages.vaultId]
+        );
+
+        const currentGameZen = Number(vaultRes.rows[0]?.money || 0);
+        if (currentGameZen + zenAmount > GAME_ZEN_LIMIT) {
+            await client.query('ROLLBACK');
+            return next(ApiError.badRequest(`Transfer rejected. Limit for Vault/Warehouse is ${GAME_ZEN_LIMIT.toLocaleString()} Zen (your Zen amount will be: ${(currentGameZen + zenAmount).toLocaleString()}`))
+        }
+        const deductWebRes = await client.query(
+        'UPDATE web.account_storage SET "WebZen" = "WebZen" - $1 WHERE "AccountId" = $2 AND "WebZen" >= $1 RETURNING "WebZen"',[zenAmount, storages.accountId]);
+        if (deductWebRes.rows.length === 0) {
+            await client.query('ROLLBACK');
+            return next(ApiError.badRequest('Not enough Zen on your Web-store for transfer!'));
+        }
+        await client.query('UPDATE data."ItemStorage" SET "Money" = "Money" + $1 WHERE "Id" = $2', [zenAmount, storages.vaultId]);
+        }
+        await client.query('COMMIT');
+        return res.json({
+            success: true,
+            message: 'Zen transfer completed successfully!',
+        });
+    } catch (err) {
+        await client.query('ROLLBACK');
+        console.error('Error in moveZen:', err);
+        return next(ApiError.internal('Internal server error during Zen transfer'));
+    } finally {
+        client.release();
     }
 }
 
 
-    async makeAccountCharacterGrandReset(req, res) {
-        const { name } = req.body;
-        const pool = await poolPromise;
-        
-        // Инициализируем транзакцию для безопасности данных
-        const transaction = new sql.Transaction(pool);
 
-        try {
-            await transaction.begin();
-            const request = new sql.Request(transaction);
-
-            // -----------------------------------------------------------------
-            // ШАГ 1: Проверка статуса персонажа, инвентаря и его КЛАССА
-            // -----------------------------------------------------------------
-            // Добавляем выборку поля c.Class из таблицы dbo.Character
-            const statusResult = await request
-                .input('cName', sql.VarChar(10), name)
-                .query(`
-                    SELECT c.online, ch.Inventory, c.class as cClass, c.reset as cReset, c.gReset
-                    FROM dbo.vwCharacters c
-                    JOIN dbo.Character ch ON c.name = ch.Name
-                    WHERE c.name = @cName
-                `);
-
-            if (!statusResult.recordset.length) {
-                await transaction.rollback();
-                return res.status(400).json({ error: "Account or Character not found!" });
-            }
-
-            // Извлекаем Class персонажа из результата запроса
-            const { online, Inventory, cClass, cReset, gReset } = statusResult.recordset[0];
-
-            // Проверка: Если ConnectStat === 1, значит игрок в игре
-            if (online === 1) {
-                await transaction.rollback();
-                return res.status(400).json({ error: "Please log-out from the game first!" });
-            }
-
-            // -----------------------------------------------------------------
-            // ШАГ 2: Проверка на полностью пустой инвентарь (сумку)
-            // -----------------------------------------------------------------
-            // Экипировка занимает первые 384 байта (12 слотов * 32 байта).
-            // Чистая сумка (64 слота * 32 байта = 2048 байт) идет следом.
-            const mainInventoryBuf = Inventory.slice(384, 384 + 2048);
-
-            // Проверяем, что в сумке нет ни одной вещи (все байты равны 0xFF)
-            const isInventoryEmpty = mainInventoryBuf.every(byte => byte === 0xFF);
-
-            if (!isInventoryEmpty) {
-                await transaction.rollback();
-                return res.status(400).json({ error: "Your inventory is not empty, please remove all items from your character inventory!" });
-            }
-
-            // -----------------------------------------------------------------
-            // ШАГ 3: Динамическое определение награды по классу персонажа
-            // -----------------------------------------------------------------
-            // Вызываем вашу функцию маппера, передавая туда ID класса из БД
-            const prizeItemName = getClassReward(cReset, gReset, cClass); 
-            
-            if (!prizeItemName) {
-                await transaction.rollback();
-                return res.status(400).json({ error: "Reward was not found for your character class!" });
-            }
-
-            console.log(`[Character class]: ${cClass}. Reward is: ${prizeItemName}`);
-
-            // Генерация призовой вещи на основе имени из маппера
-            const prizeBuffer = await createRewardItemByName(prizeItemName);
-            
-            if (!prizeBuffer) {
-                await transaction.rollback();
-                return res.status(500).json({ error: "Reward generation error!" });
-            }
-
-            // -----------------------------------------------------------------
-            // ШАГ 4: Начисление Гранд Ресета через вашу Хранимую Процедуру
-            // -----------------------------------------------------------------
-            const procResult = await request.execute('dbo.GrandReset_system1');
-            const systemResult = procResult.recordset[0].Result;
-            console.log(systemResult);
-
-            // Если процедура игры вернула ошибку, делаем откат
-            if (systemResult === 0 || systemResult === "error") {
-                await transaction.rollback();
-                return res.status(400).json({ error: "Requirements for Grand Reset within the game have not been met!" });
-            }
-
-            // -----------------------------------------------------------------
-            // ШАГ 5: Вшивание награды в инвентарь персонажа
-            // -----------------------------------------------------------------
-            const updatedInventory = Buffer.from(Inventory);
-            
-            // Копируем сгенерированную вещь в самый первый слот сумки (смещение 384)
-            prizeBuffer.copy(updatedInventory, 384);
-
-            // Записываем обновленный бинарник инвентаря обратно в базу данных
-            await request
-                .input('updatedInv', sql.VarBinary, updatedInventory)
-                .query('UPDATE dbo.Character SET Inventory = @updatedInv WHERE Name = @cName');
-
-            // Все шаги успешны — фиксируем транзакцию
-            await transaction.commit();
-
-            return res.json({ 
-                success: true, 
-                message: `Grand Reset successful! "${prizeItemName}" added to inventory`, 
-                result: systemResult 
-            });
-
-        } catch (err) {
-            if (transaction.isOpen) {
-                await transaction.rollback();
-            }
-            console.error("Ошибка при выполнении Гранд Ресета персонажа:", err);
-            return res.status(500).json({ error: "Internal server error!." });
-        }
-    }
 
     async buyVip(req, res) {
         const {name, days, type} = req.body
@@ -1348,308 +1385,251 @@ async makeAccountCharacterReset(req, res) {
         .execute('dbo.Buy_vip')
         return res.json(data.recordset)
     }
-    async getAccountVaultInfo(req, res, next) {
-        console.log(req.user);
-        const pool = await poolPromise
-        const request = pool.request()   
-        const data = await request
-        .input('id', sql.VarChar(10), req.user.login)
-        .query('SELECT Items as vaultItems, Money as vaultZen FROM dbo.warehouse wh WHERE wh.AccountID = @id')
-        if(data.recordset.length === 0) {
-            return next(ApiError.badRequest("Your Vault/Warehouse not found! Open your Vault in the game at least once."))
-        }
-        const itemBuf = data.recordset[0].vaultItems;
-        const vaultZen = data.recordset[0].vaultZen;
-        const items = parseInventory(itemBuf);
-        return res.json({items, zen: vaultZen})
-    }
-    // async moveItemToMarket(req, res, next) {
-    //     const { slotId, serial, itemWidth, itemHeight, priceZen, priceWCoin, priceGP } = req.body;
-    //     const pool = await poolPromise;
+    // async getAccountVaultInfo(req, res, next) {
+    //     console.log(req.user);
+    //     const pool = await poolPromise
     //     const request = pool.request()   
     //     const data = await request
     //     .input('id', sql.VarChar(10), req.user.login)
-    //     .query('SELECT Items as vaultItems FROM dbo.warehouse wh WHERE wh.AccountID = @id')
-    //     const originalBuffer = data.recordset[0].vaultItems;
-    //     const validation = moveItemToMarket(originalBuffer, slotId, serial);
-    //     // const { expectedSerial, itemHex, newWarehouseBuffer } = moveItemToMarket(originalBuffer, slotId, serial);
-    //     if (!validation.success) {
-    //         return next(ApiError.badRequest(validation.error));
+    //     .query('SELECT Items as vaultItems, Money as vaultZen FROM dbo.warehouse wh WHERE wh.AccountID = @id')
+    //     if(data.recordset.length === 0) {
+    //         return next(ApiError.badRequest("Your Vault/Warehouse not found! Open your Vault in the game at least once."))
     //     }
-    //     const { itemHex, newWarehouseBuffer, expectedSerial } = validation;
-    //     // Конвертируем строковый серийник 'E71C1600' в число BigInt для записи в базу данных
-    //     // Это гарантирует корректную работу уникального индекса UX_market_ActiveSerial
-    //     const serialAsBigInt = BigInt(`0x${expectedSerial}`);
-    //     let transaction;
-    //     try {
-    //         transaction = new sql.Transaction(pool);
-    //         await transaction.begin();
-    //     // 1. Обновляем склад игрока (записываем измененный буфер обратно)
-    //         const updateWarehouse = new sql.Request(transaction);
-    //         updateWarehouse.input('accountId', sql.VarChar(10), req.user.login);
-    //         updateWarehouse.input('warehouseBuffer', sql.VarBinary(7680), newWarehouseBuffer);
-    //         await updateWarehouse.query('UPDATE dbo.warehouse SET Items = @warehouseBuffer WHERE AccountID = @accountId');
-    //     // 2. Добавляем лот на маркет   
-    //         const insertMarket = new sql.Request(transaction);
-    //         insertMarket.input('accountId', sql.VarChar(10), req.user.login);
-    //         insertMarket.input('itemHex', sql.VarChar(64), itemHex);
-    //         insertMarket.input('itemSerial', sql.BigInt(), serialAsBigInt);
-    //         insertMarket.input('itemWidth', sql.TinyInt(), itemWidth);
-    //         insertMarket.input('itemHeight', sql.TinyInt(), itemHeight); 
-    //         insertMarket.input('slotId', sql.Int(), slotId);
-    //         insertMarket.input('priceZen', sql.Int(), priceZen || null);  // Валюты: если значение не передано с фронтенда, передаем null
-    //         insertMarket.input('priceWCoin', sql.Int(), priceWCoin || null);
-    //         insertMarket.input('priceGP', sql.Int(), priceGP || null);
-    //         const data = await insertMarket.query('INSERT INTO dbo.market (AccountID, ItemHex, ItemSerial, ItemWidth, ItemHeight, OriginalSlot, PriceZen, PriceWCoin, PriceGP) VALUES (@accountId, @itemHex, @itemSerial, @itemWidth, @itemHeight, @slotId, @priceZen, @priceWCoin, @priceGP)');
-    //     // Если оба запроса прошли успешно — фиксируем изменения в БД
-    //         await transaction.commit();
-    //         return res.json({success: true, data: data.recordset});
-    //     } catch (error) {
-    //         console.error("Fatal error on market:", error);
-    //     // Если произошла любая ошибка (например, оборвалась связь или сработал уникальный индекс от дюпа)
-    //     // Откатываем изменения, вещь останется у игрока на складе
-    //     if (transaction && transaction._active) {
-    //         try {
-    //             await transaction.rollback();
-    //         } catch (rollbackError) {
-    //             console.error("Error while rolling back:", rollbackError.message);
-    //         }
-    //     }
-    //         return res.status(500).json({ error: error.message });
-    //     }
-
+    //     const itemBuf = data.recordset[0].vaultItems;
+    //     const vaultZen = data.recordset[0].vaultZen;
+    //     const items = parseInventory(itemBuf);
+    //     return res.json({items, zen: vaultZen})
     // }
-    async getAccountWebstore(req, res, next) {
-        try{
-            const pool = await poolPromise
-            const request = pool.request()   
-            const data = await request
-            .input('id', sql.VarChar(10), req.user.login)
-            .query('SELECT Items as webstoreItems, Money as webstoreZen FROM dbo.account_webstore ws WHERE ws.AccountID = @id')
-            if(data.recordset.length === 0) {
-                return next(ApiError.badRequest("Webstore not found!"))
-            }
-            const itemBuf = data.recordset[0].webstoreItems;
-            const items = parseInventory(itemBuf);
-            const webstoreZen = data.recordset[0].webstoreZen;
-            return res.json({items, zen: webstoreZen})
 
-        } catch(err) {
-            return next(ApiError.badRequest(err.message))
-        }
-    }
-    async moveItemToWebstore(req, res, next) {
-        const { slotId, serial } = req.body;
-        const accountId = req.user.login;
-        try {
-            const pool = await poolPromise;
-            // 1. ЖЕСТКАЯ ПРОВЕКА: Игрок должен быть оффлайн
-            const isOnline = await checkUserOnline(accountId, next);
-            if (isOnline == 1) {
-                return next(ApiError.badRequest('Please log-out from the game!'));
-            } 
-            //2. Загружаем буферы обоих складов
-            const dbData = await pool.request()
-            .input('accountId', sql.VarChar(10), accountId)
-            .query('SELECT (SELECT Items FROM dbo.warehouse WHERE AccountID = @accountId) as gameItems, (SELECT Items FROM dbo.account_webstore WHERE AccountID = @accountId) as webItems');
-            const gameBuffer = dbData.recordset[0].gameItems;
-            const webBuffer = dbData.recordset[0].webItems;
-            if (!gameBuffer) return next(ApiError.badRequest('Can not find user warehouse!'));
-            if (!webBuffer) return next(ApiError.badRequest('Can not find user web-store'));
-            // 3. Вырезаем предмет из игрового буфера (используем нашу готовую безопасную функцию)
-            // Она вернет hex, очищенный игровой буфер и сериализированный объект для парсинга размеров
-            const validation = moveItemToMarket(gameBuffer, slotId, serial);
-            if (!validation.success) {
-                return next(ApiError.badRequest(validation.error));
-            }
-            const { itemHex, newWarehouseBuffer, expectedSerial } = validation;
-            // Декодируем вырезанный предмет, чтобы узнать его ItemWidth и ItemHeight
-            const itemBuffer = Buffer.from(itemHex, 'hex');
-            const decodedItem = decodeIGCNItem(itemBuffer);
-            // 4. Ищем место на ВЕБ-СКЛАДЕ для этого предмета
-            const parsedWebInventory = [];
-            for (let s = 0; s < 120; s++) {
-                const offset = s * ITEM_SIZE;
-                const subBuf = webBuffer.subarray(offset, offset + ITEM_SIZE);
-                if (!subBuf.every(byte => byte === 0xFF)) {
-                    const decoded = decodeIGCNItem(Buffer.from(subBuf));
-                    decoded.slot = s;
-                    parsedWebInventory.push(decoded);
-                }   
-            } 
-            const targetWebSlot = findFreeSlotForItem(parsedWebInventory, decodedItem.width, decodedItem.height);
-            if (targetWebSlot === null) {
-                return next(ApiError.badRequest(`Недостаточно места в Веб-складе сайта для этого предмета width:${decodedItem.width}, height:${decodedItem.height}}`));
-            }
-            //5. Вписываем предмет в буфер Веб-склада
-            const updatedWebBuffer = Buffer.from(webBuffer);
-            itemBuffer.copy(updatedWebBuffer, targetWebSlot * ITEM_SIZE);
-            // 6. ТРАНЗАКЦИЯ ОБНОВЛЕНИЯ БАЗЫ ДАННЫХ
-            let transaction = new sql.Transaction(pool);
-            try {
-                await transaction.begin();
-                // Обновляем игровой склад (вещь стерта)
-                await new sql.Request(transaction)
-                .input('accountId', sql.VarChar(10), accountId)
-                .input('buf', sql.VarBinary(7680), newWarehouseBuffer)
-                .query('UPDATE dbo.warehouse SET Items = @buf WHERE AccountID = @accountId');
-                // Обновляем веб-склад (вещь добавлена)
-                await new sql.Request(transaction)
-                .input('accountId', sql.VarChar(10), accountId)
-                .input('buf', sql.VarBinary(7680), updatedWebBuffer)
-                .query('UPDATE dbo.account_webstore SET Items = @buf WHERE AccountID = @accountId');
-                await transaction.commit();
-                return res.json({ success: true, message: 'Предмет успешно перенесен в Веб-склад на сайте!' });
-            } catch (txErr) {
-                if (transaction && transaction._active) await transaction.rollback();
-                return next(ApiError.badRequest(txErr.message));
-            }
-        } catch (error) {
-            return next(ApiError.internal(error.message));
-        }
-    }
+    // async getAccountWebstore(req, res, next) {
+    //     try{
+    //         const pool = await poolPromise
+    //         const request = pool.request()   
+    //         const data = await request
+    //         .input('id', sql.VarChar(10), req.user.login)
+    //         .query('SELECT Items as webstoreItems, Money as webstoreZen FROM dbo.account_webstore ws WHERE ws.AccountID = @id')
+    //         if(data.recordset.length === 0) {
+    //             return next(ApiError.badRequest("Webstore not found!"))
+    //         }
+    //         const itemBuf = data.recordset[0].webstoreItems;
+    //         const items = parseInventory(itemBuf);
+    //         const webstoreZen = data.recordset[0].webstoreZen;
+    //         return res.json({items, zen: webstoreZen})
 
-    async moveItemToVault(req, res, next) {
-        const { slotId, serial } = req.body;
-        const accountId = req.user.login;
+    //     } catch(err) {
+    //         return next(ApiError.badRequest(err.message))
+    //     }
+    // }
+    // async moveItemToWebstore(req, res, next) {
+    //     const { slotId, serial } = req.body;
+    //     const accountId = req.user.login;
+    //     try {
+    //         const pool = await poolPromise;
+    //         // 1. ЖЕСТКАЯ ПРОВЕКА: Игрок должен быть оффлайн
+    //         const isOnline = await checkUserOnline(accountId, next);
+    //         if (isOnline == 1) {
+    //             return next(ApiError.badRequest('Please log-out from the game!'));
+    //         } 
+    //         //2. Загружаем буферы обоих складов
+    //         const dbData = await pool.request()
+    //         .input('accountId', sql.VarChar(10), accountId)
+    //         .query('SELECT (SELECT Items FROM dbo.warehouse WHERE AccountID = @accountId) as gameItems, (SELECT Items FROM dbo.account_webstore WHERE AccountID = @accountId) as webItems');
+    //         const gameBuffer = dbData.recordset[0].gameItems;
+    //         const webBuffer = dbData.recordset[0].webItems;
+    //         if (!gameBuffer) return next(ApiError.badRequest('Can not find user warehouse!'));
+    //         if (!webBuffer) return next(ApiError.badRequest('Can not find user web-store'));
+    //         // 3. Вырезаем предмет из игрового буфера (используем нашу готовую безопасную функцию)
+    //         // Она вернет hex, очищенный игровой буфер и сериализированный объект для парсинга размеров
+    //         const validation = moveItemToMarket(gameBuffer, slotId, serial);
+    //         if (!validation.success) {
+    //             return next(ApiError.badRequest(validation.error));
+    //         }
+    //         const { itemHex, newWarehouseBuffer, expectedSerial } = validation;
+    //         // Декодируем вырезанный предмет, чтобы узнать его ItemWidth и ItemHeight
+    //         const itemBuffer = Buffer.from(itemHex, 'hex');
+    //         const decodedItem = decodeIGCNItem(itemBuffer);
+    //         // 4. Ищем место на ВЕБ-СКЛАДЕ для этого предмета
+    //         const parsedWebInventory = [];
+    //         for (let s = 0; s < 120; s++) {
+    //             const offset = s * ITEM_SIZE;
+    //             const subBuf = webBuffer.subarray(offset, offset + ITEM_SIZE);
+    //             if (!subBuf.every(byte => byte === 0xFF)) {
+    //                 const decoded = decodeIGCNItem(Buffer.from(subBuf));
+    //                 decoded.slot = s;
+    //                 parsedWebInventory.push(decoded);
+    //             }   
+    //         } 
+    //         const targetWebSlot = findFreeSlotForItem(parsedWebInventory, decodedItem.width, decodedItem.height);
+    //         if (targetWebSlot === null) {
+    //             return next(ApiError.badRequest(`Недостаточно места в Веб-складе сайта для этого предмета width:${decodedItem.width}, height:${decodedItem.height}}`));
+    //         }
+    //         //5. Вписываем предмет в буфер Веб-склада
+    //         const updatedWebBuffer = Buffer.from(webBuffer);
+    //         itemBuffer.copy(updatedWebBuffer, targetWebSlot * ITEM_SIZE);
+    //         // 6. ТРАНЗАКЦИЯ ОБНОВЛЕНИЯ БАЗЫ ДАННЫХ
+    //         let transaction = new sql.Transaction(pool);
+    //         try {
+    //             await transaction.begin();
+    //             // Обновляем игровой склад (вещь стерта)
+    //             await new sql.Request(transaction)
+    //             .input('accountId', sql.VarChar(10), accountId)
+    //             .input('buf', sql.VarBinary(7680), newWarehouseBuffer)
+    //             .query('UPDATE dbo.warehouse SET Items = @buf WHERE AccountID = @accountId');
+    //             // Обновляем веб-склад (вещь добавлена)
+    //             await new sql.Request(transaction)
+    //             .input('accountId', sql.VarChar(10), accountId)
+    //             .input('buf', sql.VarBinary(7680), updatedWebBuffer)
+    //             .query('UPDATE dbo.account_webstore SET Items = @buf WHERE AccountID = @accountId');
+    //             await transaction.commit();
+    //             return res.json({ success: true, message: 'Предмет успешно перенесен в Веб-склад на сайте!' });
+    //         } catch (txErr) {
+    //             if (transaction && transaction._active) await transaction.rollback();
+    //             return next(ApiError.badRequest(txErr.message));
+    //         }
+    //     } catch (error) {
+    //         return next(ApiError.internal(error.message));
+    //     }
+    // }
 
-        try {
-            const pool = await poolPromise;
-            // 1. ЖЕСТКАЯ ПРОВЕКА: Игрок должен быть оффлайн
-            const isOnline = await checkUserOnline(accountId);
-            if (isOnline) {
-                return next(ApiError.badRequest('Please log-out from the game!'));
-            } 
-            //2. Загружаем буферы обоих складов
-            const dbData = await pool.request()
-            .input('accountId', sql.VarChar(10), accountId)
-            .query('SELECT (SELECT Items FROM dbo.warehouse WHERE AccountID = @accountId) as gameItems, (SELECT Items FROM dbo.account_webstore WHERE AccountID = @accountId) as webItems');
-            const gameBuffer = dbData.recordset[0].gameItems;
-            const webBuffer = dbData.recordset[0].webItems;
-            if (!gameBuffer) return next(ApiError.badRequest('Vault/Warehouse not found!'));
-            if (!webBuffer) return next(ApiError.badRequest('Webstore not found!'));
-            // 3. Вырезаем предмет из ВЕБ-СКЛАДА (используем ту же функцию moveItemToMarket, ей без разницы какой буфер чистить)
-            const validation = moveItemToMarket(webBuffer, slotId, serial);
-            if (!validation.success) {
-                return next(ApiError.badRequest(validation.error));
-            }
-            const { itemHex, newWarehouseBuffer, expectedSerial } = validation; // тут newWarehouseBuffer — это очищенный ВЕБ-буфер
-            // Декодируем вырезанный предмет для получения размеров
-            const itemBuffer = Buffer.from(itemHex, 'hex');
-            const decodedItem = decodeIGCNItem(itemBuffer);
-            // 4. Ищем место в ИГРОВОМ СКЛАДЕ
-            const parsedGameInventory = [];
-            for (let s = 0; s < 120; s++) {
-                const offset = s * ITEM_SIZE;
-                const subBuf = gameBuffer.subarray(offset, offset + ITEM_SIZE);
-                if (!subBuf.every(byte => byte === 0xFF)) {
-                    const decoded = decodeIGCNItem(Buffer.from(subBuf));
-                    decoded.slot = s;
-                    parsedGameInventory.push(decoded);
-                }
-            }
-            const targetGameSlot = findFreeSlotForItem(parsedGameInventory, decodedItem.width, decodedItem.height);
-            if (targetGameSlot === null) {
-                return next(ApiError.badRequest('Not enough space in your Vault/Warehouse!'));
-            }
-            //5. Вписываем предмет в буфер Игрового склада
-            const updatedGameBuffer = Buffer.from(gameBuffer);
-            itemBuffer.copy(updatedGameBuffer, targetGameSlot * ITEM_SIZE);
-            // 6. ТРАНЗАКЦИЯ ОБНОВЛЕНИЯ БАЗЫ ДАННЫХ
-            let transaction = new sql.Transaction(pool);
-            try {
-                await transaction.begin();
-                // Обновляем веб-склад (вещь стерта)
-                await new sql.Request(transaction)
-                .input('accountId', sql.VarChar(10), accountId)
-                .input('buf', sql.VarBinary(7680), newWarehouseBuffer) // новый очищенный веб-буфер
-                .query('UPDATE dbo.account_webstore SET Items = @buf WHERE AccountID =@accountId');
-                // Обновляем игровой склад (вещь добавлена)
-                await new sql.Request(transaction)
-                .input('accountId', sql.VarChar(10), accountId)
-                .input('buf', sql.VarBinary(7680), updatedGameBuffer)
-                .query('UPDATE dbo.warehouse SET Items = @buf WHERE AccountID = @accountId');
-                await transaction.commit();
-                return res.json({ success: true, message: 'Item successfully sent to Vault/Warehouse!' });
-            } catch (txErr) {
-                if (transaction && transaction._active) await transaction.rollback();
-                return next(ApiError.badRequest(txErr.message));
-            }
-        } catch (error) {
-            return next(ApiError.internal(error.message));
-        }
-    }
+    // async moveItemToVault(req, res, next) {
+    //     const { slotId, serial } = req.body;
+    //     const accountId = req.user.login;
 
+    //     try {
+    //         const pool = await poolPromise;
+    //         // 1. ЖЕСТКАЯ ПРОВЕКА: Игрок должен быть оффлайн
+    //         const isOnline = await checkUserOnline(accountId);
+    //         if (isOnline) {
+    //             return next(ApiError.badRequest('Please log-out from the game!'));
+    //         } 
+    //         //2. Загружаем буферы обоих складов
+    //         const dbData = await pool.request()
+    //         .input('accountId', sql.VarChar(10), accountId)
+    //         .query('SELECT (SELECT Items FROM dbo.warehouse WHERE AccountID = @accountId) as gameItems, (SELECT Items FROM dbo.account_webstore WHERE AccountID = @accountId) as webItems');
+    //         const gameBuffer = dbData.recordset[0].gameItems;
+    //         const webBuffer = dbData.recordset[0].webItems;
+    //         if (!gameBuffer) return next(ApiError.badRequest('Vault/Warehouse not found!'));
+    //         if (!webBuffer) return next(ApiError.badRequest('Webstore not found!'));
+    //         // 3. Вырезаем предмет из ВЕБ-СКЛАДА (используем ту же функцию moveItemToMarket, ей без разницы какой буфер чистить)
+    //         const validation = moveItemToMarket(webBuffer, slotId, serial);
+    //         if (!validation.success) {
+    //             return next(ApiError.badRequest(validation.error));
+    //         }
+    //         const { itemHex, newWarehouseBuffer, expectedSerial } = validation; // тут newWarehouseBuffer — это очищенный ВЕБ-буфер
+    //         // Декодируем вырезанный предмет для получения размеров
+    //         const itemBuffer = Buffer.from(itemHex, 'hex');
+    //         const decodedItem = decodeIGCNItem(itemBuffer);
+    //         // 4. Ищем место в ИГРОВОМ СКЛАДЕ
+    //         const parsedGameInventory = [];
+    //         for (let s = 0; s < 120; s++) {
+    //             const offset = s * ITEM_SIZE;
+    //             const subBuf = gameBuffer.subarray(offset, offset + ITEM_SIZE);
+    //             if (!subBuf.every(byte => byte === 0xFF)) {
+    //                 const decoded = decodeIGCNItem(Buffer.from(subBuf));
+    //                 decoded.slot = s;
+    //                 parsedGameInventory.push(decoded);
+    //             }
+    //         }
+    //         const targetGameSlot = findFreeSlotForItem(parsedGameInventory, decodedItem.width, decodedItem.height);
+    //         if (targetGameSlot === null) {
+    //             return next(ApiError.badRequest('Not enough space in your Vault/Warehouse!'));
+    //         }
+    //         //5. Вписываем предмет в буфер Игрового склада
+    //         const updatedGameBuffer = Buffer.from(gameBuffer);
+    //         itemBuffer.copy(updatedGameBuffer, targetGameSlot * ITEM_SIZE);
+    //         // 6. ТРАНЗАКЦИЯ ОБНОВЛЕНИЯ БАЗЫ ДАННЫХ
+    //         let transaction = new sql.Transaction(pool);
+    //         try {
+    //             await transaction.begin();
+    //             // Обновляем веб-склад (вещь стерта)
+    //             await new sql.Request(transaction)
+    //             .input('accountId', sql.VarChar(10), accountId)
+    //             .input('buf', sql.VarBinary(7680), newWarehouseBuffer) // новый очищенный веб-буфер
+    //             .query('UPDATE dbo.account_webstore SET Items = @buf WHERE AccountID =@accountId');
+    //             // Обновляем игровой склад (вещь добавлена)
+    //             await new sql.Request(transaction)
+    //             .input('accountId', sql.VarChar(10), accountId)
+    //             .input('buf', sql.VarBinary(7680), updatedGameBuffer)
+    //             .query('UPDATE dbo.warehouse SET Items = @buf WHERE AccountID = @accountId');
+    //             await transaction.commit();
+    //             return res.json({ success: true, message: 'Item successfully sent to Vault/Warehouse!' });
+    //         } catch (txErr) {
+    //             if (transaction && transaction._active) await transaction.rollback();
+    //             return next(ApiError.badRequest(txErr.message));
+    //         }
+    //     } catch (error) {
+    //         return next(ApiError.internal(error.message));
+    //     }
+    // }
 
-    async moveZen(req, res, next) {
-        const { amount, direction } = req.body; // direction может быть'to_web' или 'to_game'
-        const accountId = req.user.login;
-        const GAME_ZEN_LIMIT = 999999999;
-        const zenAmount = parseInt(amount);
-        if (isNaN(zenAmount) || zenAmount <= 0) {
-           return next(ApiError.badRequest('Wrong Zen amount for transfering!'));
-        } 
-        if (direction !== 'to_web' && direction !== 'to_game') {
-            return next(ApiError.badRequest('Wrong Zen transfer direction!'));
-        } 
+    // async moveZen(req, res, next) {
+    //     const { amount, direction } = req.body; // direction может быть'to_web' или 'to_game'
+    //     const accountId = req.user.login;
+    //     const GAME_ZEN_LIMIT = 999999999;
+    //     const zenAmount = parseInt(amount);
+    //     if (isNaN(zenAmount) || zenAmount <= 0) {
+    //        return next(ApiError.badRequest('Wrong Zen amount for transfering!'));
+    //     } 
+    //     if (direction !== 'to_web' && direction !== 'to_game') {
+    //         return next(ApiError.badRequest('Wrong Zen transfer direction!'));
+    //     } 
 
-        try {
-            const pool = await poolPromise;
-            // 1. ОБЯЗАТЕЛЬНАЯ ПРОВЕРКА: Игрок должен быть оффлайн
-            const isOnline = await checkUserOnline(accountId, next);
-            if (isOnline) {
-                return next(ApiError.badRequest('Please log-out from the game for Zen transfering.'));
-            }
-            // 2. Открываем транзакцию
-            let transaction;
-            try {
-                transaction = new sql.Transaction(pool);
-                await transaction.begin();
-                const request = new sql.Request(transaction);
-                request.input('accountId', sql.VarChar(10), accountId);
-                request.input('amount', sql.BigInt(), BigInt(zenAmount)); // На сайте BIGINT
-                if (direction === 'to_web') {
-                    // ПЕРЕВОД ИЗ ИГРЫ НА САЙТ
-                    // Списываем из ваулта (только если Money >= числу перевода) и зачисляем на веб-склад
-                    const result = await request.query('UPDATE dbo.warehouse SET Money = Money - @amount WHERE AccountID = @accountId AND Money >= @amount; IF @@ROWCOUNT > 0 UPDATE dbo.account_webstore SET Money = Money + @amount WHERE AccountID = @accountId;');
-                    console.log(result.rowsAffected[0]);
-                    if (result.rowsAffected[0] === 0) {
-                        return next(ApiError.internal('Not enough Zen in your Vault/Warehouse for transfer!'));      
-                    }
-                } else {
-                    // ПЕРЕВОД С САЙТА В ИГРУ
-                    // 1. Сначала делаем предварительную проверку лимита Zen в игре, чтобы не сжечь золото
-                    const checkGameZen = await request.query('SELECT Money FROM dbo.warehouse WHERE AccountID = @accountId');
-                    if (checkGameZen.recordset.length === 0) {
-                        return next(ApiError.badRequest('Your Vault/Warehouse not yet created, please log-in the game and open yuor Vault at least once.'));
-                    } 
-                    const currentGameZen = checkGameZen.recordset[0].Money;
-                    // console.log(currentGameZen);
-                    if (currentGameZen + zenAmount > GAME_ZEN_LIMIT) {
-                        return next(ApiError.badRequest(`Transfer rejected. Limit for Vault/Warehouse is 999,999,999 Zen (your Zen amount will be: ${(currentGameZen + zenAmount).toLocaleString()})`));
-                    } 
-                    // 2. Если лимит прошел — списываем с веб-склада и зачисляем в игру
-                    const result = await request.query('UPDATE dbo.account_webstore SET Money = Money - @amount WHERE AccountID = @accountId AND Money >= @amount; IF @@ROWCOUNT > 0 UPDATE dbo.warehouse SET Money = Money + @amount WHERE AccountID = @accountId;');
-                    console.log(result.rowsAffected[0]);
-                    if (result.rowsAffected[0] === 0) {
-                        return next(ApiError.badRequest('Not enough Zen on your Web-store for transfer!'));
-                    }
-                }
-                await transaction.commit();
-                return res.json({ success: true, message: 'Перевод Zen успешно выполнен!' });
-            } catch (txError) {
-                if (transaction && transaction._active) {
-                    try { await transaction.rollback(); } catch (rbErr)
-                        { console.error(rbErr); }
-                    }
-                    return next(ApiError.badRequest(txError.message));
-            }
-        } catch (error) {
-            console.error('Ошибка в handleTransferZen:', error);
-            return next(ApiError.internal('Внутренняя ошибка сервера при переводе валюты'));
-        }
-    }
-
+    //     try {
+    //         const pool = await poolPromise;
+    //         // 1. ОБЯЗАТЕЛЬНАЯ ПРОВЕРКА: Игрок должен быть оффлайн
+    //         const isOnline = await checkUserOnline(accountId, next);
+    //         if (isOnline) {
+    //             return next(ApiError.badRequest('Please log-out from the game for Zen transfering.'));
+    //         }
+    //         // 2. Открываем транзакцию
+    //         let transaction;
+    //         try {
+    //             transaction = new sql.Transaction(pool);
+    //             await transaction.begin();
+    //             const request = new sql.Request(transaction);
+    //             request.input('accountId', sql.VarChar(10), accountId);
+    //             request.input('amount', sql.BigInt(), BigInt(zenAmount)); // На сайте BIGINT
+    //             if (direction === 'to_web') {
+    //                 // ПЕРЕВОД ИЗ ИГРЫ НА САЙТ
+    //                 // Списываем из ваулта (только если Money >= числу перевода) и зачисляем на веб-склад
+    //                 const result = await request.query('UPDATE dbo.warehouse SET Money = Money - @amount WHERE AccountID = @accountId AND Money >= @amount; IF @@ROWCOUNT > 0 UPDATE dbo.account_webstore SET Money = Money + @amount WHERE AccountID = @accountId;');
+    //                 console.log(result.rowsAffected[0]);
+    //                 if (result.rowsAffected[0] === 0) {
+    //                     return next(ApiError.internal('Not enough Zen in your Vault/Warehouse for transfer!'));      
+    //                 }
+    //             } else {
+    //                 // ПЕРЕВОД С САЙТА В ИГРУ
+    //                 // 1. Сначала делаем предварительную проверку лимита Zen в игре, чтобы не сжечь золото
+    //                 const checkGameZen = await request.query('SELECT Money FROM dbo.warehouse WHERE AccountID = @accountId');
+    //                 if (checkGameZen.recordset.length === 0) {
+    //                     return next(ApiError.badRequest('Your Vault/Warehouse not yet created, please log-in the game and open yuor Vault at least once.'));
+    //                 } 
+    //                 const currentGameZen = checkGameZen.recordset[0].Money;
+    //                 // console.log(currentGameZen);
+    //                 if (currentGameZen + zenAmount > GAME_ZEN_LIMIT) {
+    //                     return next(ApiError.badRequest(`Transfer rejected. Limit for Vault/Warehouse is 999,999,999 Zen (your Zen amount will be: ${(currentGameZen + zenAmount).toLocaleString()})`));
+    //                 } 
+    //                 // 2. Если лимит прошел — списываем с веб-склада и зачисляем в игру
+    //                 const result = await request.query('UPDATE dbo.account_webstore SET Money = Money - @amount WHERE AccountID = @accountId AND Money >= @amount; IF @@ROWCOUNT > 0 UPDATE dbo.warehouse SET Money = Money + @amount WHERE AccountID = @accountId;');
+    //                 console.log(result.rowsAffected[0]);
+    //                 if (result.rowsAffected[0] === 0) {
+    //                     return next(ApiError.badRequest('Not enough Zen on your Web-store for transfer!'));
+    //                 }
+    //             }
+    //             await transaction.commit();
+    //             return res.json({ success: true, message: 'Перевод Zen успешно выполнен!' });
+    //         } catch (txError) {
+    //             if (transaction && transaction._active) {
+    //                 try { await transaction.rollback(); } catch (rbErr)
+    //                     { console.error(rbErr); }
+    //                 }
+    //                 return next(ApiError.badRequest(txError.message));
+    //         }
+    //     } catch (error) {
+    //         console.error('Ошибка в handleTransferZen:', error);
+    //         return next(ApiError.internal('Внутренняя ошибка сервера при переводе валюты'));
+    //     }
+    // }
 
     async getMarketItems(req, res, next) {
         // Получаем параметры из запроса, задаем дефолтные значения
@@ -1739,7 +1719,6 @@ async makeAccountCharacterReset(req, res) {
             return next(ApiError.internal('Не удалось загрузить товарывеб-рынка'));
         }
     }
-
 
 
     async moveItemToMarket(req, res, next) {
@@ -1914,21 +1893,6 @@ async makeAccountCharacterReset(req, res) {
                     return next(ApiError.badRequest(error.message));
                 }
             }
-            // } catch (txError) {
-            //     if (transaction && transaction._active) {
-            //         try { 
-            //             await transaction.rollback(); 
-            //         } catch (rbErr){
-            //             console.error(rbErr); 
-            //         }
-            //         return next(ApiError.badRequest(txError.message));
-            //     }
-            // }
-        // } catch (error) {
-        //     console.error('Ошибка в handleRemoveMarketItem:', error);
-        //     // return error
-        //     return next(ApiError.internal('Внутренняя ошибка сервера'));
-        // }
     }
 
     async buyMarketItem(req, res, next) {
