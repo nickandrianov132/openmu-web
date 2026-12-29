@@ -3,7 +3,8 @@ import { createSlice } from "@reduxjs/toolkit"
 
 const initialState = {
     page: 1,
-    catId: null
+    catId: null,
+    search: ''
 }
 
 const marketQuerySlice = createSlice({

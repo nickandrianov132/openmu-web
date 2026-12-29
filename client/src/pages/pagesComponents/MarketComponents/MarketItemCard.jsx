@@ -1,5 +1,4 @@
 import { useDispatch, useSelector } from "react-redux";
-import { getItemDetails, getItemName  } from "../../../utils/muItemsFunctions";
 import MarketItemDesc from "./MarketItemDesc";
 import MarketItemImage from "./MarketItemImage";
 import MarketItemPrice from "./MarketItemPrice";
@@ -17,31 +16,26 @@ const MarketItemCard = ({ info, item }) => {
     const {accessToken} = useSelector(state => state.user);
     const [ fetchGetBackItem, {isError: isGetBackError, isSuccess: isGetBackSuccess, error, data} ] = useGetBackMarketItemMutation();
     const [ fetchBuyItem, {isError: isBuyItemError, isSuccess: isBuyItemSuccess, error: buyItemError, data: buyMarketData}] = useFetchBuyMarketItemMutation();
-    const itemInfo = getItemDetails(info.cat, info.id, info.level, info.isExc, info.exc, info.isAncient, info.ancGroup, info.hasHarmony, info.harmonyLevel, info.harmonyType, info.harmonyTypeGroup, info.is380Opt);
     const dispatch = useDispatch();
 
     useEffect(() =>{
         if (isGetBackError) {
             dispatch(updateError({isError: true, message: error.data.message}))
-            // console.log(error.data.message);
         }
     }, [isGetBackError])
     useEffect(() =>{
         if (isGetBackSuccess) {
             dispatch(updateSuccess({isSuccess: true, message: data.message}))
-            // console.log(error.data.message);
         }
     }, [isGetBackSuccess])
     useEffect(() =>{
         if (isBuyItemError) {
             dispatch(updateError({isError: true, message: buyItemError.data.message}))
-            // console.log(error.data.message);
         }
     }, [isBuyItemError])
     useEffect(() =>{
         if (isBuyItemSuccess) {
             dispatch(updateSuccess({isSuccess: true, message: buyMarketData.message}))
-            // console.log(error.data.message);
         }
     }, [isBuyItemSuccess])
     console.log(item);
@@ -53,7 +47,6 @@ const MarketItemCard = ({ info, item }) => {
         }
         let errorString = ''
         if(accInfo.zen < Number(item.PriceZen)){
-            // console.log(item.PriceZen);
             curr = {...curr, zen: true}
         }
         if(accInfo.wCoins < Number(item.PriceWCoin)){
@@ -67,11 +60,9 @@ const MarketItemCard = ({ info, item }) => {
     }
     function checkUserBuyError() {
         if(accInfo.zen >= Number(item.PriceZen) & accInfo.wCoins >= Number(item.PriceWCoin) & accInfo.gPoints >= Number(item.PriceGP)) {
-            // console.log(`${getItemName(info.cat, info.id, info.level)}: true`);
             console.log(item.PriceZen);
             return false
         } else {
-            // console.log(`${getItemName(info.cat, info.id, info.level)}: false`);
             return true
         }
     }
@@ -88,14 +79,14 @@ const MarketItemCard = ({ info, item }) => {
     }
     return (
         <div 
-            key={info.serial} 
+            key={item.marketId}
             className="market_item_container"
             data-tooltip-id="main-tooltip"
             data-tooltip-content={JSON.stringify(info)}
         >
-            <MarketItemTitle info={info} itemInfo={itemInfo} />
+            <MarketItemTitle info={info}/>
             <MarketItemImage item={info} />
-            <MarketItemDesc itemInfo={itemInfo} itemData={info}/>
+            <MarketItemDesc itemData={info}/>
             <MarketItemPrice priceWC={item.PriceWCoin} priceGP={item.PriceGP} priceZen={item.PriceZen}/>
             {item.seller === accInfo.accName && accessToken &&
                 <div className="market_card_btn_wrapper">

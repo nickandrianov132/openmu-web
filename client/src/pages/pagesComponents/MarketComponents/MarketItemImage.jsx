@@ -13,6 +13,11 @@ const MarketItemImage = ({ item }) => {
                 gridTemplateRows: `repeat(${heightCells}, 1.2em)`
             }}
         >
+            {item?.hasLuck && (
+            <span className="market_luck_badge" title="Luck (Soul +25%, Crit +5%)">
+                Luck
+            </span>
+            )}
             <img 
                 className="market_item_image" 
                 src={getItemIconPath(item.cat, item.id, item.level)}

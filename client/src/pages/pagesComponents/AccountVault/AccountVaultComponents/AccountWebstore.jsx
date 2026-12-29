@@ -80,7 +80,7 @@ const AccountWebstore = () => {
                 if (item != null) {
                     const isSelected =
                     itemSelectedData.itemSlot === item.slot &&
-                    itemSelectedData.isVault &&
+                    itemSelectedData.isWebstore &&
                     itemSelectedData.isSelected;
                     const size = getItemSize(item.cat, item.id);
                     const w = item.width || size.width;

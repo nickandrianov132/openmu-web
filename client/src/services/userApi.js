@@ -107,7 +107,7 @@ export const userApi = api.injectEndpoints({
                 method: 'POST',
                 body: zenData
             }),
-            invalidatesTags: ["userVault", "userWebstore"]
+            invalidatesTags: ["userVault", "userWebstore", "userInfo"]
         }),
         moveItemToMarket: build.mutation({
             query: (itemData) => ({

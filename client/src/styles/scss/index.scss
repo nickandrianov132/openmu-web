@@ -10414,6 +10414,53 @@ body {
                 @include box-shadow(0.02em, 0.02em, -0.02em, -0.02em, 0.2em, rgba(212, 163, 89, 0.4));
             }
         }
+        .market_search_wrapper {
+        position: relative;
+        display: inline-flex;
+        align-items: center;    
+        margin-left: auto;
+
+        .market_search_input {
+            height: 2.2em;
+            width: 14em;
+            padding: 0 2em 0 0.75em;
+            box-sizing: border-box;
+            font-family: inherit;
+            font-size: 0.85em;
+            color: #e6e8ef;
+            background: rgba(14, 15, 19, 0.9);
+            border: 0.08em solid #42444c;
+            border-radius: 0.32em;
+            outline: none;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+            &::placeholder {
+                color: #7c808f;
+            }
+
+            &:focus {
+                border-color: #d4a359;
+                box-shadow: 0 0 0.4em rgba(212, 163, 89, 0.25);
+            }
+        }
+
+        .market_search_clear {
+            position: absolute;
+            right: 0.45em;
+            background: transparent;
+            border: none;
+            color: #8b8f9e;
+            font-size: 0.85em;
+            cursor: pointer;
+            padding: 0.15em 0.3em;
+            line-height: 1;
+
+            &:hover {
+                color: #f3d5a5;
+            }
+        }
+
+        }
     }
 
     // Сетка карточек на странице маркета
@@ -10489,6 +10536,23 @@ body {
             padding: 0.55em;
             min-height: 5.5em;
             box-sizing: border-box;
+
+            .market_luck_badge {
+            position: absolute;
+            top: 3.2em;
+            right: 0.25em;
+            padding: 0.12em 0.42em;
+            font-size: 0.58em;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            color: #7cc4ff;
+            background: rgba(18, 36, 64, 0.88);
+            border: 0.07em solid rgba(124, 196, 255, 0.55);
+            border-radius: 0.25em;
+            box-shadow: 0 0 0.35em rgba(124, 196, 255, 0.35);
+            pointer-events: none;
+            z-index: 2;
+            }
 
             .market_item_image {
                 width: 100%;
@@ -10612,6 +10676,32 @@ body {
                     @extend %excOptIconBase;
                     color: $col-edr;
                     @include box-shadow(0.01em, 0.01em, -0.01em, -0.01em, 0.1em, $col-edr);
+                }
+                // Ранговая подсветка иконок (1–5) для оружия, брони и бижутерии
+                .exc_opt_rank--uncommon {
+                    color: #a5f5b1;
+                    border-color: rgba(155, 240, 168, 0.55);
+                    @include box-shadow(0.01em, 0.01em, -0.01em, -0.01em, 0.14em, #acf6b7);
+                }
+                .exc_opt_rank--common {
+                    color: #40c057;
+                    border-color: rgba(64, 192, 87, 0.6);
+                    @include box-shadow(0.01em, 0.01em, -0.01em, -0.01em, 0.15em, #40c057);
+                }
+                .exc_opt_rank--rare {
+                    color: #6c7bff;
+                    border-color: rgba(108, 123, 255, 0.65);
+                    @include box-shadow(0.01em, 0.01em, -0.01em, -0.01em, 0.16em, #6c7bff);
+                }
+                .exc_opt_rank--mystic {
+                    color: #d946ef;
+                    border-color: rgba(217, 70, 239, 0.7);
+                    @include box-shadow(0.01em, 0.01em, -0.01em, -0.01em, 0.18em, #d946ef);
+                }
+                .exc_opt_rank--epic {
+                    color: #ff5722;
+                    border-color: rgba(255, 87, 34, 0.8);
+                    @include box-shadow(0.01em, 0.01em, -0.01em, -0.01em, 0.22em, #ff5722);
                 }
             }
         }
@@ -12517,6 +12607,12 @@ body {
                             &:hover {
                                 border-color: rgba(255, 255, 255, 0.06);
                                 background-color: transparent;
+                            }
+                            &.selected {
+                                z-index: 3;
+                                border: 0.12em solid #5ce0a8 !important;
+                                background: radial-gradient(circle, rgba(92, 224, 168, 0.38) 0%, rgba(24, 54, 44, 0.92) 100%) !important;
+                                box-shadow: inset 0 0 0.65em rgba(92, 224, 168, 0.75), 0 0 0.55em rgba(92, 224, 168, 0.65) !important;
                             }
                         }
                     }
