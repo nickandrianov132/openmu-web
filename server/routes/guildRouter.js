@@ -1,12 +1,8 @@
-const Router = require('express')
-const guildController = require('../controllers/guildController')
-const router = new Router()
+const Router = require('express');
+const router = new Router();
+const guildController = require('../controllers/guildController');
 
-// const dk = require('../utiles/defaultClass')
+router.get('/', guildController.getGuildsRanking);
+router.get('/:identifier', guildController.getOneGuild);
 
-router.get('/', guildController.getGuildsInfo)
-
-
-
-
-module.exports = router
+module.exports = router;

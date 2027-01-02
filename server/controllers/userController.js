@@ -1413,24 +1413,67 @@ async checkUserOnline(req, res, next) {
             : null;
 
         // Условие фильтрации по реальным Group и Number предмета из config."ItemDefinition"
-        const categoryFilterSql = `
+                const categoryFilterSql = `
             (
             $2::int IS NULL
             OR ($2::int BETWEEN 0 AND 11 AND id_def."Group" = $2::int)
-            OR ($2::int = 12 AND id_def."Group" = 12 AND id_def."Number" NOT IN (15, 30, 31))
+            OR ($2::int = 12 AND id_def."Group" = 12
+                AND id_def."Number" NOT IN (15, 30, 31, 136, 137, 138, 139, 140, 141, 142, 143)
+                AND split_part(id_def."Name", '||', 1) NOT ILIKE '%Jewel%'
+                AND split_part(id_def."Name", '||', 1) NOT ILIKE '%Refining Stone%'
+                AND split_part(id_def."Name", '||', 1) NOT ILIKE 'Orb of %'
+                AND split_part(id_def."Name", '||', 1) NOT ILIKE 'Crystal of %'
+                AND id_def."Number" NOT IN (7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 21, 22, 23, 24, 35, 44, 45, 46, 47, 48)
+            )
             OR ($2::int = 13 AND id_def."Group" = 13 AND id_def."Number" IN (8, 9, 21, 22, 23, 24, 38, 39, 40, 41, 42, 107, 171, 172, 173, 174, 175, 176))
             OR ($2::int = 14 AND id_def."Group" = 13 AND id_def."Number" IN (12, 13, 25, 26, 27, 28, 108))
-            OR ($2::int = 15 AND id_def."Group" = 15)
+            OR ($2::int = 15 AND (
+                    id_def."Group" = 15
+                    OR (id_def."Group" = 12 AND (
+                        split_part(id_def."Name", '||', 1) ILIKE 'Orb of %'
+                        OR split_part(id_def."Name", '||', 1) ILIKE 'Crystal of %'
+                        OR id_def."Number" IN (7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 21, 22, 23, 24, 35, 44, 45, 46, 47, 48)
+                    ))
+                ))
             OR ($2::int = 16 AND (
-                    (id_def."Group" = 14 AND id_def."Number" IN (13, 14, 16, 22, 31, 41, 42, 43, 44))
-                    OR (id_def."Group" = 12 AND id_def."Number" IN (15, 30, 31))
+                    (id_def."Group" = 14 AND (
+                        id_def."Number" IN (13, 14, 16, 22, 31, 41, 42, 43, 44)
+                        OR split_part(id_def."Name", '||', 1) ILIKE '%Jewel%'
+                    ))
+                    OR (id_def."Group" = 12 AND (
+                        id_def."Number" IN (15, 30, 31, 136, 137, 138, 139, 140, 141, 142, 143)
+                        OR split_part(id_def."Name", '||', 1) ILIKE '%Jewel%'
+                        OR split_part(id_def."Name", '||', 1) ILIKE '%Refining Stone%'
+                    ))
                 ))
             OR ($2::int = 17 AND (
                     (id_def."Group" = 13 AND id_def."Number" NOT IN (8, 9, 12, 13, 21, 22, 23, 24, 25, 26, 27, 28, 38, 39, 40, 41, 42, 107, 108, 171, 172, 173, 174, 175, 176))
-                    OR (id_def."Group" = 14 AND id_def."Number" NOT IN (13, 14, 16, 22, 31, 41, 42, 43, 44))
+                    OR (id_def."Group" = 14
+                        AND id_def."Number" NOT IN (13, 14, 16, 22, 31, 41, 42, 43, 44)
+                        AND split_part(id_def."Name", '||', 1) NOT ILIKE '%Jewel%'
+                    )
                 ))
             )
         `;
+
+        // const categoryFilterSql = `
+        //     (
+        //     $2::int IS NULL
+        //     OR ($2::int BETWEEN 0 AND 11 AND id_def."Group" = $2::int)
+        //     OR ($2::int = 12 AND id_def."Group" = 12 AND id_def."Number" NOT IN (15, 30, 31))
+        //     OR ($2::int = 13 AND id_def."Group" = 13 AND id_def."Number" IN (8, 9, 21, 22, 23, 24, 38, 39, 40, 41, 42, 107, 171, 172, 173, 174, 175, 176))
+        //     OR ($2::int = 14 AND id_def."Group" = 13 AND id_def."Number" IN (12, 13, 25, 26, 27, 28, 108))
+        //     OR ($2::int = 15 AND id_def."Group" = 15)
+        //     OR ($2::int = 16 AND (
+        //             (id_def."Group" = 14 AND id_def."Number" IN (13, 14, 16, 22, 31, 41, 42, 43, 44))
+        //             OR (id_def."Group" = 12 AND id_def."Number" IN (15, 30, 31))
+        //         ))
+        //     OR ($2::int = 17 AND (
+        //             (id_def."Group" = 13 AND id_def."Number" NOT IN (8, 9, 12, 13, 21, 22, 23, 24, 25, 26, 27, 28, 38, 39, 40, 41, 42, 107, 108, 171, 172, 173, 174, 175, 176))
+        //             OR (id_def."Group" = 14 AND id_def."Number" NOT IN (13, 14, 16, 22, 31, 41, 42, 43, 44))
+        //         ))
+        //     )
+        // `;
 
       const searchFilterSql = `
         (

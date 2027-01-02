@@ -145,26 +145,6 @@ async function getStorageItems(storageId, slotRange = null, dbClient = pool) {
 
   const { rows } = await dbClient.query(query, params);
   return formatItemRows(rows);
-  // return rows.map((item) => {
-  //   const excOptions = item.options.filter((o) => o.type?.includes('Excellent'));
-  //   const ancOptions = item.options.filter((o) => o.type?.includes('Ancient'));
-  //   const harmonyOptions = item.options.filter((o) => o.type?.includes('Harmony'));
-  //   const wingOptions = item.options.filter((o) => o.type?.includes('Wing'));
-  //   const addOptions = item.options.filter((o) => o.type === 'Option');
-  //   const hasLuck = item.options.some((o) => o.type?.includes('Luck'));
-
-  //   return {
-  //     ...item,
-  //     isExc: excOptions.length > 0,
-  //     isAncient: Boolean(item.ancSetName) || ancOptions.length > 0,
-  //     hasLuck,
-  //     excOptions,
-  //     ancOptions,
-  //     harmonyOptions,
-  //     wingOptions,
-  //     addOptions,
-  //   };
-  // });
 }
 /**
  * Получает полную информацию и опции строго для переданного массива UUID предметов (для страницы маркета)

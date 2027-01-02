@@ -11,7 +11,7 @@ const Aside = () => {
         <aside className='right_sidebar_container'>
             <Online />
             <TopPlayers />
-            {/* <CastleInfo /> */}
+            <CastleInfo />
             <DiscordWidget />
             <BannersBoard />
             {/* <img className='winter_decor1_img' src={Images.winter_decor1}/> */}
